@@ -1,0 +1,82 @@
+name: ddb-qjh002
+
+services:
+  dbms2:
+    image: mysql:8.0
+    container_name: ddb-dbms2
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DDB_MYSQL_PASSWORD:-ddb_root_pass}
+      MYSQL_DATABASE: ddb
+    ports:
+      - "23302:3306"
+    volumes:
+      - ./mysql/dbms2.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ddb_dbms2_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DDB_MYSQL_PASSWORD:-ddb_root_pass}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  dbms1-standby:
+    image: mysql:8.0
+    container_name: ddb-dbms1-standby
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DDB_MYSQL_PASSWORD:-ddb_root_pass}
+      MYSQL_DATABASE: ddb
+    ports:
+      - "23303:3306"
+    volumes:
+      - ./mysql/dbms1-standby.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ddb_dbms1_standby_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DDB_MYSQL_PASSWORD:-ddb_root_pass}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  dbms3:
+    image: mysql:8.0
+    container_name: ddb-dbms3
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DDB_MYSQL_PASSWORD:-ddb_root_pass}
+      MYSQL_DATABASE: ddb
+    ports:
+      - "23305:3306"
+    volumes:
+      - ./mysql/dbms3.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ddb_dbms3_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DDB_MYSQL_PASSWORD:-ddb_root_pass}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  hdfs-dn2:
+    image: apache/hadoop:3.3.6
+    container_name: ddb-hdfs-dn2
+    restart: unless-stopped
+    network_mode: host
+    user: root
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HDFS_DATANODE_USER: root
+    volumes:
+      - ../hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ../hdfs/hdfs-site-dn2.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ddb_hdfs_dn2_data:/hadoop_data
+    command: >
+      bash -c "
+      mkdir -p /hadoop_data/datanode &&
+      chmod 755 /hadoop_data/datanode &&
+      exec /opt/hadoop/bin/hdfs datanode
+      "
+
+volumes:
+  ddb_dbms2_data:
+  ddb_dbms1_standby_data:
+  ddb_dbms3_data:
+  ddb_hdfs_dn2_data:

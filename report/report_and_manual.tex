@@ -1,0 +1,720 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.05cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{float}
+
+\definecolor{primaryblue}{RGB}{15, 76, 129}
+\definecolor{accentteal}{RGB}{13, 148, 136}
+\definecolor{boxbg}{RGB}{241, 245, 249}
+\definecolor{boxborder}{RGB}{148, 163, 184}
+\definecolor{codebg}{RGB}{248, 250, 252}
+\definecolor{codeborder}{RGB}{203, 213, 225}
+\definecolor{kwcolor}{RGB}{0, 92, 197}
+\definecolor{strcolor}{RGB}{3, 47, 98}
+\definecolor{cmtcolor}{RGB}{100, 116, 139}
+\definecolor{passgreen}{RGB}{21, 128, 61}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primaryblue,
+  citecolor=accentteal,
+  urlcolor=primaryblue,
+  pdftitle={Containerized Multi-Host Distributed Database System: Project Report and System Manual},
+  pdfauthor={Ziwei Yuan, Member 2}
+}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=6pt,
+  belowskip=6pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\color{cmtcolor} Distributed Database Systems --- Course Project Report \& System Manual}
+\rhead{\small\color{cmtcolor} Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{codeborder}\leaders\hrule height \headrulewidth\hfill}}
+
+\titleformat{\section}{\large\bfseries\color{primaryblue}}{\thesection}{0.75em}{}[\vspace{-4pt}\color{codeborder}\rule{\textwidth}{0.5pt}]
+\titleformat{\subsection}{\normalsize\bfseries\color{black!85}}{\thesubsection}{0.65em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+\captionsetup{
+  font=small,
+  labelfont={bf,color=primaryblue},
+  skip=6pt
+}
+
+\newcommand{\framedshot}[2]{%
+  \setlength{\fboxsep}{0pt}%
+  \setlength{\fboxrule}{0.6pt}%
+  \fcolorbox{boxborder}{white}{\includegraphics[width=\dimexpr#1-2\fboxrule\relax]{#2}}%
+}
+\newcommand{\verified}{\textcolor{passgreen}{\textbf{PASS}}}
+
+\begin{document}
+\sloppy
+
+% ======================================================================
+% TITLE HEADER + ABSTRACT + EXECUTIVE METRICS SCORECARD (Page 1)
+% ======================================================================
+\thispagestyle{empty}
+\begin{center}
+  {\small\bfseries\color{accentteal} DISTRIBUTED DATABASE SYSTEMS --- COURSE PROJECT REPORT \& SYSTEM MANUAL}\\[8pt]
+  {\LARGE\bfseries\color{primaryblue} Design and Implementation of a Containerized Multi-Host Distributed Database System with Adaptive Query Optimization, Tiered Caching, and Hot-Standby Fault Tolerance}\\[14pt]
+  % TODO: Replace Member 2 name and Student ID below (and in Appendix B Table 6) before final submission.
+  \begin{tabular}{c@{\qquad\qquad}c}
+    \textbf{Ziwei Yuan} (Leading Role) & \textbf{Member 2} \\
+    \texttt{Student ID: 2026310771} & \texttt{Student ID: [XXXXXXXXXX]} \\
+  \end{tabular}\\[8pt]
+  {\small\color{cmtcolor} Deployment Testbed: Physical Servers \texttt{qjh000} (DC1) $\leftrightarrow$ \texttt{qjh002} (DC2) \quad$\cdot$\quad \today}
+\end{center}
+
+\vspace{4pt}
+\noindent\color{primaryblue}\rule{\textwidth}{1.0pt}\color{black}
+\vspace{4pt}
+
+\begin{abstract}
+\noindent Modern content platforms must manage heterogeneous datasets comprising high-volume structured relational records alongside multi-gigabyte unstructured multimedia assets across physically separated data centers. Meeting strict latency, consistency, availability, and elasticity requirements simultaneously remains a central systems engineering challenge. In this project, we design, implement, and empirically evaluate a containerized, cross-host Distributed Database Management System (DDBMS) deployed across two physical Linux servers (\texttt{qjh000} and \texttt{qjh002}). Our architecture integrates five MySQL~8.0 storage instances (two primary shards, two cross-host GTID hot-standby replicas, and one elastic expansion node), a Redis~7 look-aside cache with $O(1)$ monotonic table-version invalidation, a two-node Hadoop HDFS~3.3.6 cluster (replication factor~2) for datapath-separated multimedia storage, and a Python/FastAPI coordination middleware powered by the \texttt{sqlglot} AST engine. To minimize cross-host network amplification, the coordinator implements partition pruning, replica-aware minimum set-cover routing, predicate pushdown, co-located join pushdown, hybrid semi-join execution, and two-phase distributed aggregation. Beyond all five required functionalities (\textbf{F1--F5}), we implement every optional advanced capability (\textbf{A1--A4}): automatic heartbeat-driven hot-standby failover with zero-data-loss GTID failback ($\text{RPO}=0$), live DBMS-level cluster expansion (\texttt{+DBMS3}) and graceful node dropping (\texttt{-DBMS3}) via online fragment migration, single-user cross-shard migration updates, and a real-time four-tab web monitoring console with native HTML5 HDFS video streaming. Extensive experiments over the full 16\,GB benchmark dataset (10,000 users, 10,000 articles, 1,000,000 reading logs, and multimedia assets) demonstrate \textbf{18.22\,s} parallel bulk loading, \textbf{255.7\,MB/s} cross-host HDFS ingestion, \textbf{1.66\,s} two-phase \texttt{Be-Read} population, up to \textbf{20,538$\times$} latency reduction on 3-way joins via replica-aware co-located pushdown, \textbf{721.9\,QPS} peak concurrent throughput with Redis caching, \textbf{19.6--20.4\,ms} cross-host hot-standby failover, and \textbf{683\,ms} online scale-out across 11,022 migrated rows.
+\end{abstract}
+
+\vspace{10pt}
+\noindent\fcolorbox{boxborder}{boxbg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+  \vspace{6pt}
+  \centering
+  {\small\bfseries\color{primaryblue} Headline Empirical Results (Two-Host Physical Cluster: \texttt{qjh000} $\leftrightarrow$ \texttt{qjh002})}\\[6pt]
+  \renewcommand{\arraystretch}{1.22}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X@{}}
+    \textbf{\large\color{primaryblue} 18.22\,s} & \textbf{\large\color{primaryblue} 20,538$\times$} & \textbf{\large\color{accentteal} 721.9 QPS} & \textbf{\large\color{passgreen} 19.6--20.4\,ms} \\
+    1.02M-Row Sharded Bulk Load & 3-Way Join Opt Speedup & Peak Concurrent Throughput & Cross-Host GTID Failover \\[6pt]
+    \textbf{\large\color{primaryblue} 255.7\,MB/s} & \textbf{\large\color{primaryblue} 1.66\,s} & \textbf{\large\color{accentteal} 0.19--0.36\,ms} & \textbf{\large\color{passgreen} 683\,ms / RPO=0} \\
+    HDFS 2-Replica Upload & Derived \texttt{Be-Read} Agg & Cached Top-5 + HDFS Media & Live \texttt{+DBMS3} Scale-Out \\
+  \end{tabularx}
+  \vspace{6pt}
+\end{minipage}%
+}
+
+\vspace{12pt}
+\begin{center}
+  \footnotesize\color{cmtcolor}
+  \textbf{Project Deliverables:} Live Two-Host Docker Cluster (\texttt{http://172.31.32.2:28080}) \quad$\cdot$\quad 1080p@24fps HD Demo Video (\texttt{demo\_walkthrough.mp4}) \quad$\cdot$\quad Automated Verification \& Benchmark Suite (\texttt{scripts/})
+\end{center}
+
+\newpage
+{\small
+\setlength{\parskip}{0pt}
+\renewcommand{\contentsname}{\large\color{primaryblue} Contents}
+\tableofcontents
+}
+\vspace{10pt}
+\noindent\color{codeborder}\rule{\textwidth}{0.5pt}\color{black}
+\vspace{2pt}
+
+% ======================================================================
+\section{Introduction: Problem Background and Motivation}
+% ======================================================================
+
+The rapid growth of online news, academic publishing, and social media platforms has produced workloads characterized by two intertwined properties: (i)~\emph{large-scale, regionally skewed structured interactions}---such as millions of user click, comment, agreement, and sharing events---and (ii)~\emph{heavy unstructured multimedia payloads}, including full-text articles, high-resolution images, and video streams. Managing such hybrid datasets on a single monolithic relational database quickly encounters hard bottlenecks in storage capacity, I/O throughput, single-point-of-failure vulnerability, and cross-region network latency.
+
+Distributed Database Management Systems (DDBMSs) address these limitations through horizontal data fragmentation, strategic replication, and distributed query processing~\cite{ozsu2020principles}. By partitioning records according to locality-sensitive attributes (e.g., user region or temporal granularity) and selectively replicating frequently joined reference fragments (e.g., popular article categories), a DDBMS can serve most operational queries locally while maintaining global SQL transparency. However, realizing these benefits in practice introduces four concrete systems challenges:
+
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{Cross-Node Join and Aggregation Amplification:} Naive distributed execution that pulls full base tables to a central coordinator transfers millions of rows over the network, inflating multi-way join latencies to tens of seconds.
+  \item \textbf{Structured/Unstructured Datapath Coupling:} Storing large images and videos as relational \texttt{BLOB}s pollutes the database buffer pool and degrades transactional throughput; decoupling structured metadata from a distributed file system (HDFS) is essential.
+  \item \textbf{Cache Consistency under Mixed Workloads:} Hot analytical queries (e.g., Top-5 daily/weekly/monthly popular articles) benefit enormously from in-memory caching, yet naive key-scanning invalidation scales poorly when concurrent writes occur.
+  \item \textbf{High Availability and Elasticity:} Real data centers must survive abrupt node failures with minimal recovery time objective (RTO) and zero recovery point objective (RPO), while allowing operators to dynamically add or retire database servers without downtime.
+\end{enumerate}
+
+Motivated by these challenges, this work builds an end-to-end containerized DDBMS deployed across two real physical Linux servers connected over a local area network, implementing both the complete functional specification (\textbf{F1--F5}) and all advanced operational capabilities (\textbf{A1--A4}: hot-standby failover, elastic expansion, graceful node dropping, online data migration, and real-time telemetry).
+
+% ======================================================================
+\section{Existing Solutions}
+% ======================================================================
+
+Modern distributed data management spans several architectural paradigms, each making distinct trade-offs between SQL transparency, consistency, operational complexity, and multimedia support:
+
+\begin{itemize}[leftmargin=1.5em, itemsep=3pt]
+  \item \textbf{Middleware-Based Relational Sharding (MyCAT, Vitess, ShardingSphere):} These systems interpose a SQL proxy layer above standard MySQL instances~\cite{mysql8}. They excel at horizontal sharding and read/write splitting while leveraging mature single-node InnoDB engines. However, out-of-the-box proxies rarely support domain-specific derived fragmentation (e.g., sharding \texttt{Read} according to \texttt{User.region} or replicating only \texttt{Article(science)}) or integrated HDFS multimedia streaming.
+  \item \textbf{NewSQL Distributed Databases (Google Spanner~\cite{corbett2013spanner}, TiDB~\cite{huang2020tidb}, CockroachDB):} NewSQL engines combine distributed consensus (Paxos/Raft) with MVCC and distributed SQL optimizers. While offering strong serializability and automatic rebalancing, their heavy operational footprint and opaque internal placement policies obscure explicit educational control over custom fragmentation schemas and hybrid relational/HDFS datapaths.
+  \item \textbf{Distributed Document and Big-Data Stacks (MongoDB Sharded Clusters, Hadoop/Hive/Spark~\cite{shvachko2010hdfs}):} Document stores simplify nested lists (such as UID arrays in \texttt{Be-Read}), while Hadoop/Spark excel at batch analytics over HDFS. Yet batch engines incur high interactive query latency and lack native sub-10\,ms OLTP updates and fine-grained relational joins.
+\end{itemize}
+
+Our system adopts a \emph{purpose-built middleware architecture} that unites the maturity of MySQL~8.0 InnoDB with GTID replication, Redis~7 caching~\cite{redis}, Hadoop HDFS~3.3.6~\cite{shvachko2010hdfs}, and a transparent \texttt{sqlglot}-based~\cite{sqlglot} distributed query optimizer. Unlike single-host loopback prototypes, our deployment spans two physical machines orchestrated with Docker Compose, enabling authentic cross-host latency, replication, failover, and migration evaluation.
+
+% ======================================================================
+\section{Problem Definition}
+% ======================================================================
+
+\subsection{Data Model, Fragmentation, and Replication Schema}
+The system manages five interdependent relational tables---\texttt{User}, \texttt{Article}, \texttt{Read} (\texttt{user\_read}), \texttt{Be-Read} (\texttt{be\_read}), and \texttt{Popular-Rank} (\texttt{popular\_rank})---together with unstructured multimedia files (article text \texttt{.txt}, 1--3 JPEG images \texttt{.jpg}, and FLV video \texttt{.flv} on 5\% of articles). Table~\ref{tab:schema_frag} summarizes the exact horizontal fragmentation, derived fragmentation, replication allocation, and verified Seed~42 row counts across both data centers.
+
+\begin{table}[H]
+\centering
+\caption{Relational Tables, Fragmentation Predicates, Initial Physical Allocation, and Verified Row Counts.}
+\label{tab:schema_frag}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\textwidth}{l l l X r}
+\toprule
+\textbf{Table} & \textbf{Type} & \textbf{Fragmentation Predicate} & \textbf{Initial Allocation \& Replication} & \textbf{Verified Rows} \\
+\midrule
+\texttt{User} & Primary & \texttt{region = 'Beijing'} & \texttt{DBMS1} (\texttt{qjh000}), no replica & 5,957 \\
+(10,000)      &         & \texttt{region = 'Hong Kong'} & \texttt{DBMS2} (\texttt{qjh002}), no replica & 4,043 \\
+\midrule
+\texttt{Article} & Primary & \texttt{category = 'science'} & \textbf{\texttt{DBMS1} \& \texttt{DBMS2} (dual replica)} & 4,500 ($\times 2$) \\
+(10,000)         &         & \texttt{category = 'technology'} & \texttt{DBMS2} (\texttt{qjh002}) & 5,500 \\
+\midrule
+\texttt{Read} & Derived & \texttt{uid} $\rightarrow$ \texttt{User.region = 'Beijing'} & \texttt{DBMS1} (\texttt{qjh000}), co-located & 565,705 \\
+(1,000,000)   &         & \texttt{uid} $\rightarrow$ \texttt{User.region = 'Hong Kong'} & \texttt{DBMS2} (\texttt{qjh002}), co-located & 434,295 \\
+\midrule
+\texttt{Be-Read} & Derived & \texttt{aid} $\rightarrow$ \texttt{Article.category = 'science'} & \textbf{\texttt{DBMS1} \& \texttt{DBMS2} (dual replica)} & 4,500 ($\times 2$) \\
+(10,000)         &         & \texttt{aid} $\rightarrow$ \texttt{Article.category = 'technology'} & \texttt{DBMS2} (\texttt{qjh002}) & 5,500 \\
+\midrule
+\texttt{Popular-Rank} & Primary & \texttt{temporalGranularity = 'daily'} & \texttt{DBMS1} (\texttt{qjh000}) & 117 \\
+(139 buckets)         &         & \texttt{temporalGranularity} $\in \{\text{'weekly'}, \text{'monthly'}\}$ & \texttt{DBMS2} (\texttt{qjh002}) & 22 (17w / 5m) \\
+\midrule
+Media Corpus & Files & \texttt{.txt}, 1--3 \texttt{.jpg}, 5\% \texttt{.flv} & Hadoop HDFS (\texttt{qjh000}+\texttt{qjh002}, $RF=2$) & 16\,GB / 3,376 blk \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Functional, Advanced Requirements, and Verification Matrix}
+Table~\ref{tab:coverage} maps every core requirement (\textbf{F1--F5}) and optional bonus capability (\textbf{A1--A4}) to its exact implementation module, empirical highlight, and end-to-end verification status (confirmed via \texttt{scripts/smoke\_test.py} and live demo walkthrough).
+
+\begin{table}[H]
+\centering
+\caption{Complete Course Requirement Coverage and End-to-End Verification Matrix.}
+\label{tab:coverage}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{l l l X c}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Core Module(s)} & \textbf{Implemented Mechanism \& Empirical Result} & \textbf{Status} \\
+\midrule
+\textbf{F1} & Sharded Bulk Load & \texttt{bulk\_loader.py}, \texttt{hdfs\_client.py} & Parallel partitioned \texttt{LOAD DATA LOCAL INFILE} (1.02M rows in \textbf{18.22\,s}) + WebHDFS concurrent upload (\textbf{255.7\,MB/s}, $RF=2$). & \verified \\
+\textbf{F2} & Distributed CRUD \& SQL & \texttt{query\_engine.py}, \texttt{cache\_manager.py} & \texttt{sqlglot} AST optimizer: pruning, replica set-cover, co-located join pushdown (\textbf{20,538$\times$}), semi-join, 2-phase agg, Redis $O(1)$ cache, dual-replica DML. & \verified \\
+\textbf{F3} & Derived \texttt{Be-Read} & \texttt{analytics.py} & Two-phase shard-pushdown \texttt{GROUP BY aid} + \texttt{GROUP\_CONCAT} merge + sharded load in \textbf{1.66\,s} (exact 4,500 sci $\times 2$ + 5,500 tech). & \verified \\
+\textbf{F4} & Top-5 + HDFS Media & \texttt{analytics.py}, \texttt{app.py}, \texttt{index.html} & Daily (\texttt{DBMS1}) / Weekly \& Monthly (\texttt{DBMS2}) Top-5 joined with \texttt{Be-Read} + \texttt{Article} (\textbf{19.8--22.0\,ms} cold, \textbf{0.19--0.36\,ms} cached) + HTML5 HDFS video. & \verified \\
+\textbf{F5} & Real-Time Monitor & \texttt{monitor.py}, \texttt{index.html} & Concurrent 5-node MySQL health/row/size/QPS, GTID lag, 11-fragment catalog, Redis hit rate, HDFS JMX, and P50/P95/P99 latency telemetry. & \verified \\
+\midrule
+\textbf{A1} & Hot-Standby HA & \texttt{cluster\_manager.py} & Bidirectional cross-host MySQL~8.0 GTID standbys; auto-failover in \textbf{19.6--20.4\,ms}; zero-loss GTID failback (\textbf{RPO = 0}) in 2.2\,s. & \verified \\
+\textbf{A2} & Dynamic Expansion & \texttt{cluster\_manager.py} & Online join of \texttt{DBMS3} (\texttt{qjh002:23305}) migrating 4 fragments (11,022 rows) in \textbf{683\,ms} with transparent 3-node SQL re-planning. & \verified \\
+\textbf{A3} & Graceful Node Drop & \texttt{cluster\_manager.py} & Online drain of all owned fragments from \texttt{DBMS3} back to \texttt{DBMS2} with count verification in \textbf{742\,ms}; zero downtime. & \verified \\
+\textbf{A4} & Online Migration & \texttt{cluster\_manager.py}, \texttt{query\_engine.py} & Both fragment-level elastic rebalancing (\textbf{16.1K rows/s}) and tuple-level cross-DC \texttt{UPDATE user.region} migration (\textbf{6.81\,ms}). & \verified \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ======================================================================
+\section{Proposed Solution: Architecture and Implementation}
+% ======================================================================
+
+\subsection{Two-Host Containerized Data Center Architecture}
+Figure~\ref{fig:arch} illustrates our containerized multi-host deployment across two physical servers: \textbf{Data Center 1} on \texttt{qjh000} (\texttt{172.31.32.2}) and \textbf{Data Center 2} on \texttt{qjh002} (\texttt{172.31.35.36}). All ten services are orchestrated via isolated Docker Compose stacks using dedicated high ports (\texttt{23301}--\texttt{29870}) and local-disk Docker volumes for high I/O throughput.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_architecture.png}
+  \caption{Cross-host containerized DDBMS architecture deployed across physical servers \texttt{qjh000} (DC1) and \texttt{qjh002} (DC2).}
+  \label{fig:arch}
+\end{figure}
+
+Key architectural decisions include:
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{Bidirectional Cross-Host Hot Standby:} \texttt{DBMS1} on \texttt{qjh000} replicates continuously to \texttt{DBMS1-Standby} on \texttt{qjh002}, while \texttt{DBMS2} on \texttt{qjh002} replicates to \texttt{DBMS2-Standby} on \texttt{qjh000}. This guarantees that even an entire physical host failure leaves an up-to-date writable standby on the surviving server.
+  \item \textbf{Datapath Separation via Cross-Host HDFS:} Structured relational queries flow through the Coordinator and pooled MySQL connections, while unstructured text, images, and videos reside in a two-node Hadoop HDFS~3.3.6 cluster (\texttt{NameNode + DataNode1} on \texttt{qjh000}, \texttt{DataNode2} on \texttt{qjh002}, replication factor~2). Using host-networked WebHDFS avoids Docker NAT redirect mismatches, allowing \texttt{307} redirects directly to physical DataNode endpoints. For browser-native playback of legacy \texttt{.flv} videos stored in HDFS, the coordinator's media proxy (\texttt{/api/media/article/\{aid\}/\{file\}}) performs lossless H.264/AAC stream remuxing (\texttt{ffmpeg -c copy -movflags +faststart}) with HTTP~206 byte-range seeking and transparent lazy write-through caching.
+  \item \textbf{Dynamic Fragment Catalog:} Rather than hardcoding shard IPs, the Coordinator maintains a thread-safe mutable catalog (\texttt{coordinator/config.py}) mapping each of the 11 logical fragments (\texttt{user\_beijing}, \texttt{article\_science}, \texttt{popular\_daily}, etc.) to active logical shard IDs (\texttt{dbms1}, \texttt{dbms2}, \texttt{dbms3}), and maps each logical shard to its active physical endpoint. Consequently, both standby promotion and live node expansion are completely transparent to SQL clients.
+\end{enumerate}
+
+\subsection{Schema Indexing and High-Speed Sharded Bulk Loading}
+To support sub-10\,ms relational lookups and join pushdowns, \texttt{coordinator/schema.py} provisions InnoDB tables with targeted primary and secondary indexes: \texttt{user(uid PK, region, dept, language)}, \texttt{article(aid PK, category, language, articleTags)}, \texttt{user\_read(id PK, uid, aid, timestamp, agreeOrNot)}, \texttt{be\_read(aid PK, readNum, agreeNum)}, and \texttt{popular\_rank(id PK, temporalGranularity, timestamp)}.
+
+To accelerate Requirement~\textbf{F1} on 1,000,000 \texttt{Read} records without excessive memory pressure, \texttt{coordinator/bulk\_loader.py} streams JSON-lines records from the generator output (\texttt{user.dat}, \texttt{article.dat}, \texttt{read.dat}), routes each row using an in-memory \texttt{uid} $\rightarrow$ \texttt{region} and \texttt{aid} $\rightarrow$ \texttt{category} index into per-shard temporary TSV buffers, and dispatches parallel \texttt{LOAD DATA LOCAL INFILE} commands across shards with \texttt{UNIQUE\_CHECKS=0} and \texttt{FOREIGN\_KEY\_CHECKS=0} temporarily disabled within the load session. Unstructured article files are ingested concurrently into HDFS using a pooled WebHDFS client (\texttt{ThreadPoolExecutor} with configurable concurrency and HTTP connection pooling).
+
+\subsection{Distributed SQL Query Optimizer and Execution Engine}
+Implemented in \texttt{coordinator/query\_engine.py}, the query processor parses incoming SQL into a MySQL-dialect Abstract Syntax Tree (AST) via \texttt{sqlglot}~\cite{sqlglot}, normalizes course table aliases and spelling variants (e.g., \texttt{Read} $\rightarrow$ \texttt{user\_read}, \texttt{Be-Read} $\rightarrow$ \texttt{be\_read}, \texttt{Popular-Rank} $\rightarrow$ \texttt{popular\_rank}, \texttt{HongKong} $\rightarrow$ \texttt{Hong Kong}, \texttt{aggreeOrNot} $\rightarrow$ \texttt{agreeOrNot}), and applies five algebraic and physical optimizations:
+
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{Partition Pruning:} Top-level \texttt{AND} conjuncts are inspected for equality or \texttt{IN} predicates on shard keys (\texttt{region}, \texttt{category}, \texttt{temporalGranularity}) as well as derived keys (\texttt{uid}, \texttt{aid}) resolved via the routing catalog. Unmatched shards are completely eliminated from execution.
+  \item \textbf{Replica-Aware Minimum Set-Cover Routing:} Because \texttt{Article(science)} and \texttt{Be-Read(science)} are replicated on both \texttt{DBMS1} and \texttt{DBMS2}, scanning both shards naively doubles I/O and introduces duplicate tuples. Our planner solves a greedy minimum set-cover over matched fragments---for instance, routing an unconditioned \texttt{Article} scan exclusively to \texttt{DBMS2} (when it owns both \texttt{science} and \texttt{technology}), or routing \texttt{science}-only queries to \texttt{DBMS1} to balance cluster load.
+  \item \textbf{Co-located Join Pushdown:} Because \texttt{Read} uses derived fragmentation from \texttt{User}, $\texttt{User} \bowtie_{\text{uid}} \texttt{Read}$ is \emph{strictly co-located} on both shards. Similarly, $\texttt{Article} \bowtie_{\text{aid}} \texttt{Be-Read}$ is co-located by \texttt{category}. Even more notably, for 3-way joins $\texttt{User} \bowtie \texttt{Read} \bowtie \texttt{Article}$ filtered by \texttt{category = 'science'}, the science replica enables \emph{100\% local 3-way join pushdown} on both \texttt{DBMS1} and \texttt{DBMS2} with zero cross-node tuple shuffling.
+  \item \textbf{Hybrid Co-located Semi-Join / Broadcast Hash Join:} For unconditioned 3-way joins spanning both \texttt{science} and \texttt{technology} across all regions, the coordinator pushes $\texttt{User} \bowtie \texttt{Read}$ (along with user/read predicates) locally to each shard, fetches the compact filtered \texttt{Article} relation (at most 10K rows, applying semi-join \texttt{aid IN (...)} pushdown when selective), and performs an in-memory hash join at the coordinator.
+  \item \textbf{Two-Phase Distributed Aggregation Pushdown:} Aggregate queries (\texttt{COUNT}, \texttt{SUM}, \texttt{MIN}, \texttt{MAX}, \texttt{AVG}, \texttt{GROUP BY}) are rewritten into partial shard subqueries (algebraically decomposing $\texttt{AVG}(x)$ into $\texttt{SUM}(x)$ and $\texttt{COUNT}(x)$) executed in parallel and merged accurately at the coordinator.
+\end{enumerate}
+
+For DML statements, \texttt{INSERT} routes tuples to all owning shards (atomically writing dual replicas for \texttt{science} articles). \texttt{UPDATE} maintains replica consistency across all copies and implements \textbf{cross-shard migration} when a shard key changes: updating a user's \texttt{region} from \texttt{Beijing} to \texttt{Hong Kong} extracts both the \texttt{User} tuple and all dependent \texttt{Read} tuples, writes them to \texttt{DBMS2}, deletes the source tuples from \texttt{DBMS1}, updates the in-memory routing map, and invalidates affected cache tables. All optimizations expose explicit boolean flags (\texttt{enable\_cache}, \texttt{enable\_pruning}, \texttt{enable\_pushdown}) to enable rigorous ablation experiments.
+
+\subsection{Tiered Redis Caching with $O(1)$ Version-Based Invalidation}
+To eliminate redundant execution of hot read queries and Top-5 multimedia lookups, \texttt{coordinator/cache\_manager.py} implements a Redis~7 look-aside cache. Rather than executing blocking \texttt{KEYS}/\texttt{SCAN} sweeps upon writes, each relational table $T$ is associated with a monotonic Redis integer version key \texttt{ddb:ver:$T$}. Every cache key embeds a SHA-256 digest of the normalized query signature concatenated with the sorted version vector of all referenced tables $\{T_1, \dots, T_k\} = \text{Tables}(Q)$:
+\[
+  \text{key}(Q) = \operatorname{SHA256}\!\big(\,\text{ver}(T_1) \;\|\; \dots \;\|\; \text{ver}(T_k) \;\|\; Q_{\text{norm}}\,\big).
+\]
+Whenever any \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE}, bulk load, analytical refresh, or shard migration modifies table $T$, pipelining \texttt{INCR ddb:ver:$T$} logically invalidates all stale cached entries touching $T$ in $O(1)$ time while old keys expire automatically via TTL (300\,s).
+
+\subsection{Derived Analytical Procedures (\texttt{Be-Read} \& \texttt{Popular-Rank})}
+Implemented in \texttt{coordinator/analytics.py}:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{\texttt{Be-Read} Population:} Uses two-phase distributed aggregation: each \texttt{Read} shard executes a local \texttt{GROUP BY aid} computing partial counts (\texttt{readNum}, \texttt{agreeNum}, \texttt{commentNum}, \texttt{shareNum}) and \texttt{GROUP\_CONCAT} UID lists (\texttt{group\_concat\_max\_len = 1MB}). The coordinator merges the partial aggregates in $\sim$35\,ms and bulk-loads \texttt{science} records to both \texttt{DBMS1} and \texttt{DBMS2} and \texttt{technology} records to \texttt{DBMS2}.
+  \item \textbf{\texttt{Popular-Rank} Population:} Pushes MySQL \texttt{DATE\_FORMAT(FROM\_UNIXTIME(timestamp/1000), ...)} bucketing down to both \texttt{Read} shards in parallel for daily (\texttt{\%Y-\%m-\%d}), weekly (\texttt{\%x-W\%v}), and monthly (\texttt{\%Y-\%m}) windows, merges read counts across Beijing and Hong Kong users, ranks the Top-5 articles per bucket (breaking ties by agreements), and writes 117 daily records to \texttt{DBMS1} and 22 weekly/monthly records to \texttt{DBMS2}.
+\end{itemize}
+
+\subsection{High Availability, Dynamic Scaling, and Monitoring}
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{Cross-Host GTID Hot-Standby Failover \& Zero-Loss Failback:} MySQL~8.0 GTID auto-positioning continuously replicates every committed transaction from \texttt{DBMS1} to \texttt{DBMS1-Standby} and \texttt{DBMS2} to \texttt{DBMS2-Standby}. A background heartbeat daemon probes active primaries every 1.5\,s. Upon two missed heartbeats (or explicit failover trigger), the coordinator promotes the cross-host standby (\texttt{STOP REPLICA; RESET REPLICA ALL; SET GLOBAL super\_read\_only=OFF; SET GLOBAL read\_only=OFF}), atomically redirects the shard's active endpoint, and logs the event. Upon primary recovery, \texttt{failback\_primary()} attaches the recovered primary temporarily to the promoted standby via \texttt{WAIT\_FOR\_EXECUTED\_GTID\_SET} to guarantee \textbf{zero data loss (RPO = 0)} for writes committed during the outage, then restores normal replication.
+  \item \textbf{Dynamic Expansion \& Graceful Dropping (\texttt{DBMS3}):} Joining \texttt{DBMS3} (\texttt{qjh002:23305}) provisions schemas, migrates \texttt{beread\_technology}, \texttt{article\_technology}, \texttt{popular\_weekly}, and \texttt{popular\_monthly} online in 5,000-row batches with count verification, atomically updates the fragment catalog, invalidates affected caches, and cleans up migrated source rows. Dropping \texttt{DBMS3} symmetrically drains all owned fragments back to \texttt{DBMS2} (ordering \texttt{be\_read} before \texttt{article} to preserve join-filter predicates) before retiring the node.
+  \item \textbf{Live Web Console \& Telemetry:} \texttt{coordinator/monitor.py} concurrently inspects MySQL \texttt{information\_schema}, \texttt{SHOW GLOBAL STATUS}, \texttt{SHOW REPLICA STATUS}, Redis \texttt{INFO}, and Hadoop NameNode JMX (\texttt{/jmx}), serving a four-tab Web Dashboard (\texttt{web/index.html}) for cluster telemetry, SQL execution-plan inspection, Top-5 HDFS multimedia rendering, and one-click failover/scaling operations.
+\end{itemize}
+
+% ======================================================================
+\section{Solution Evaluation}
+% ======================================================================
+
+\subsection{Experimental Testbed}
+All experiments were conducted on our genuine two-host distributed cluster rather than a single-machine loopback simulation:
+\begin{itemize}[leftmargin=1.5em, itemsep=1.5pt]
+  \item \textbf{Host 1 (\texttt{qjh000}, \texttt{172.31.32.2}):} 180-core Intel Xeon Platinum 8457C, 1.9\,TiB RAM, Ubuntu 22.04, Docker 27.0.3. Hosts \texttt{DBMS1}, \texttt{DBMS2-Standby}, \texttt{Redis 7}, \texttt{HDFS NameNode + DataNode1}, and the \texttt{Coordinator}.
+  \item \textbf{Host 2 (\texttt{qjh002}, \texttt{172.31.35.36}):} 180-core Intel Xeon Platinum 8457C, 1.9\,TiB RAM, Ubuntu 22.04, Docker 29.5.1. Hosts \texttt{DBMS2}, \texttt{DBMS1-Standby}, \texttt{DBMS3}, and \texttt{HDFS DataNode2}.
+  \item \textbf{Dataset:} Generated via the course 10G generator (seed~42): 10,000 \texttt{User} records (5,957 Beijing, 4,043 Hong Kong), 10,000 \texttt{Article} records (4,500 science replicated, 5,500 technology), 1,000,000 \texttt{Read} records (565,705 Beijing, 434,295 Hong Kong; spanning 117 days / 17 weeks / 5 months), and 16\,GB of unstructured multimedia files.
+\end{itemize}
+
+\subsection{Bulk Loading and Cross-Host HDFS Upload Performance}
+Figure~\ref{fig:bulkload} and Table~\ref{tab:dml} report bulk load, HDFS upload, and single-record DML timings. Parallel partitioned \texttt{LOAD DATA LOCAL INFILE} ingests all 1,020,000 structured rows (including live cross-host GTID binlog replication to both standbys) in \textbf{18.22\,s}---20.8\% faster than batched \texttt{INSERT} (23.02\,s), loading \texttt{User} in 0.37\,s, \texttt{Article} in 0.38\,s, and 1M \texttt{Read} rows in 17.46\,s (57,277 rows/s). For cross-host 2-replica HDFS uploads, scaling concurrent WebHDFS workers from 1 to 8 boosts throughput 4.6$\times$ from 55.6\,MB/s (91 files/s) to \textbf{255.7\,MB/s (420 files/s)}; beyond 8 workers, NameNode metadata RPC contention introduces diminishing returns.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig1_bulkload_hdfs.png}
+  \caption{(a)~Structured bulk load duration comparing Batched \texttt{INSERT} vs.\ Parallel \texttt{LOAD DATA LOCAL INFILE} across 1.02M total rows; (b)~Cross-host 2-replica WebHDFS upload scaling across concurrent worker threads.}
+  \label{fig:bulkload}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Bulk Load (seconds) and Single-Record Distributed DML Median Latencies (milliseconds, $n=10$ trials).}
+\label{tab:dml}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{X r c c c c c}
+\toprule
+\textbf{Table} & \textbf{Records} & \textbf{Bulk (s)} & \textbf{INSERT (ms)} & \textbf{UPDATE (ms)} & \textbf{DELETE (ms)} & \textbf{Migrate (ms)} \\
+\midrule
+\texttt{User} & 10,000 & 0.37 & 2.37 & 2.07 & 2.25 & 6.81 \\
+\texttt{Article} (science, $2\times$ replica) & 10,000 & 0.38 & 2.47 & 2.31 & 2.28 & --- \\
+\texttt{Read} (derived by \texttt{uid}) & 1,000,000 & 17.46 & 2.00 & 2.03 & 1.95 & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Single-record DML operations complete in \textbf{1.95--2.47\,ms} across the LAN, including dual-replica consistency writes for \texttt{Article(science)}. Cross-shard \texttt{User.region} migration updates complete in \textbf{6.81\,ms}.
+
+\subsection{Query Optimization Ablation Study}
+To isolate the contribution of each optimizer layer, we evaluated six representative queries under three configurations: (1)~\emph{Baseline} (no partition pruning, no predicate/join pushdown, no cache---pulling full base tables to the coordinator for filtering and hash joining), (2)~\emph{Optimized} (partition pruning, replica-aware routing, predicate/join pushdown, and co-located/semi-join execution), and (3)~\emph{Full Stack} (adding Redis~7 caching). Results are shown in Figure~\ref{fig:ablation} and Table~\ref{tab:ablation}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.99\textwidth]{figures/fig2_ablation_queries.png}
+  \caption{Distributed SQL query latency ablation study (log scale) across single-table scans, 2-way joins, and 3-way joins, annotated with optimizer speedup over baseline.}
+  \label{fig:ablation}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Query Optimization Ablation Results (Median Latency in ms and Speedup over Baseline).}
+\label{tab:ablation}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{X l r r r r}
+\toprule
+\textbf{Query} & \textbf{Optimized Strategy} & \textbf{Base (ms)} & \textbf{Opt (ms)} & \textbf{+Cache (ms)} & \textbf{Opt Speedup} \\
+\midrule
+Q1: \texttt{User} (Beijing, credits\,$>$\,80) & Single-Shard Pushdown & 212.65 & 1.49 & 0.52 & 142.5$\times$ \\
+Q2: \texttt{Article} (science, en) & Single-Shard Replica Dedup & 223.48 & 1.52 & 0.50 & 147.4$\times$ \\
+Q3: \texttt{User}\,$\bowtie$\,\texttt{Read} (BJ, agree=1) & Co-located Join Pushdown & 42,676.02 & 2.59 & 0.67 & \textbf{16,458$\times$} \\
+Q4: 3-Way Join (\texttt{science}, agree=1) & Replica-Aware Co-located & 69,481.47 & 3.38 & 0.77 & \textbf{20,538$\times$} \\
+Q5: 3-Way Join (All categories) & Hybrid Semi-Hash Join & 45,710.68 & 84.95 & 1.15 & \textbf{538.1$\times$} \\
+Q6: \texttt{Article}\,$\bowtie$\,\texttt{Be-Read} Top-10 & Co-located Join Pushdown & 453.72 & 2.00 & 0.62 & 227.3$\times$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The ablation study reveals dramatic, quantifiable gains: pushing co-located joins directly into MySQL shards eliminates cross-host transfer of 1,000,000 \texttt{Read} rows, cutting Q3 from 42.68\,s to \textbf{2.59\,ms} (16,458$\times$) and Q4 from 69.48\,s to \textbf{3.38\,ms} (20,538$\times$ thanks to \texttt{science} replication). Even on Q5 (which spans both \texttt{science} and \texttt{technology} across both regions), our hybrid co-located semi-join finishes in \textbf{84.95\,ms} (538$\times$ faster than baseline). Adding Redis caching drives all repeated analytical queries below \textbf{1.15\,ms}.
+
+\subsection{Derived Analytics and Top-5 Multimedia Retrieval}
+Figure~\ref{fig:analytics} details the performance of derived table computation and end-to-end Top-5 retrieval:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{\texttt{Be-Read} Population:} Completes in \textbf{1.66\,s} total (1.23\,s parallel shard pushdown aggregation + 0.035\,s coordinator merge + 0.40\,s sharded bulk write)---over 6$\times$ faster than coordinator-side distributed joins.
+  \item \textbf{\texttt{Popular-Rank} Population:} Computes all 139 buckets (117 daily, 17 weekly, 5 monthly) across 1M reads in \textbf{12.07\,s}.
+  \item \textbf{Top-5 End-to-End Retrieval:} Cold queries complete in \textbf{19.8--22.0\,ms}, with only \textbf{2.38--2.58\,ms} spent on the distributed relational join (\texttt{Popular-Rank} + \texttt{Be-Read} + \texttt{Article}) and \textbf{17.4--19.6\,ms} spent fetching full article text payloads from cross-host HDFS. With Redis caching enabled, end-to-end latency drops to \textbf{0.19--0.36\,ms} (55$\times$--116$\times$ speedup).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig4_analytics_top5.png}
+  \caption{(a)~Stage-by-stage breakdown of \texttt{Be-Read} and \texttt{Popular-Rank} derivation over 1M reads; (b)~Top-5 Popular Articles cold (DB Join + HDFS Fetch) vs.\ Redis cached latencies.}
+  \label{fig:analytics}
+\end{figure}
+
+\subsection{Concurrent Throughput and Tail-Latency Scalability}
+We evaluated mixed workloads (single-table pruned scans, co-located joins, and distributed \texttt{GROUP BY} aggregations) across 1 to 64 concurrent client threads (Figure~\ref{fig:conc}). Without caching, throughput peaks at \textbf{481.3\,QPS} (4 threads) before saturating the single-process Python coordinator and MySQL connection pool (P95 latency reaches 322\,ms at 64 threads). Enabling Redis caching raises peak throughput by 50\% to \textbf{721.9\,QPS} at 32 threads while slashing P95 tail latency by 2.4$\times$--4.2$\times$ (59.7\,ms at 32 threads, 132.8\,ms at 64 threads).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig3_concurrency_scaling.png}
+  \caption{(a)~Throughput (QPS) and (b)~P50/P95 tail latency scaling from 1 to 64 concurrent clients with Redis Cache OFF vs.\ ON.}
+  \label{fig:conc}
+\end{figure}
+
+\subsection{High Availability Failover and Elastic Node Scaling}
+Figure~\ref{fig:ha} presents repeated measurements ($n=3$ trials) for cross-host hot-standby failover/failback and elastic node expansion/dropping:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{Hot-Standby Failover \& Zero-Loss Failback:} Promoting \texttt{DBMS1-Standby} on \texttt{qjh002} upon \texttt{DBMS1} failure takes a median of \textbf{20.44\,ms}; promoting \texttt{DBMS2-Standby} on \texttt{qjh000} takes \textbf{19.58\,ms}. Live reads and writes continue uninterrupted against the promoted standby. Upon primary recovery, GTID catch-up and failback complete in \textbf{2.20--2.22\,s} with verified \textbf{zero data loss (RPO = 0)}.
+  \item \textbf{Elastic Expansion (\texttt{+DBMS3}) \& Graceful Dropping (\texttt{-DBMS3}):} Joining \texttt{DBMS3} and migrating 4 fragments (\texttt{beread\_technology}: 5,500 rows / 401\,ms; \texttt{article\_technology}: 5,500 rows / 248\,ms; \texttt{popular\_weekly}: 17 rows / 6\,ms; \texttt{popular\_monthly}: 5 rows / 5\,ms; total \textbf{11,022 rows}) completes in \textbf{683.2\,ms} ($\sim$16,133 rows/s). Draining and dropping \texttt{DBMS3} back to \texttt{DBMS2} finishes in \textbf{741.6\,ms}, with global \texttt{COUNT(*)} verified exact (10,000 articles) before, during, and after rebalancing.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig5_ha_scaling.png}
+  \caption{(a)~Cross-host Hot-Standby promotion and zero-loss GTID failback latencies; (b)~Per-fragment online migration duration during Scale-Out (\texttt{+DBMS3}) and Scale-In (\texttt{-DBMS3}).}
+  \label{fig:ha}
+\end{figure}
+
+\subsection{Live System Console and End-to-End Verification Showcase}
+To visually verify our live two-host deployment beyond aggregate benchmark curves, Figures~\ref{fig:ui_core} and~\ref{fig:ui_ha} present unedited 1080p captures from the production Web Console running across \texttt{qjh000} and \texttt{qjh002} (full interactive walkthrough recorded in \texttt{demo\_walkthrough.mp4}). Figure~\ref{fig:ui_core}(a) confirms exact 5-table fragmentation and dual-replica parity across primary and cross-host GTID hot-standby instances (\texttt{Lag:0s}), alongside both live HDFS DataNodes holding 3,376 replicated blocks. Figures~\ref{fig:ui_core}(b)--(c) validate replica-aware 3-way join pushdown and end-to-end Top-5 multimedia rendering with native HTML5 H.264/AAC video streaming directly from HDFS. Finally, Figure~\ref{fig:ui_ha} documents live failover (\texttt{dbms1} $\rightarrow$ \texttt{dbms1\_standby}), elastic scale-out (\texttt{+DBMS3} owning 5,500 technology articles, 5,500 \texttt{Be-Read} rows, and 22 weekly/monthly rankings), and the complete timestamped audit trail after gracefully draining \texttt{DBMS3}.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{subfigure}[t]{0.96\textwidth}
+    \centering
+    \framedshot{\textwidth}{figures/ui/ui_01_monitor.png}
+    \caption{Tab 1 (Live Cluster Monitor): Exact 5-table fragmentation/replication counts (182.88\,MB / 153.55\,MB), 0\,s-lag cross-host GTID Hot Standbys, 11-fragment catalog, and 2 Live HDFS DataNodes (3,376 replicated blocks).}
+  \end{subfigure}
+  \\[8pt]
+  \begin{subfigure}[t]{0.485\textwidth}
+    \centering
+    \framedshot{\textwidth}{figures/ui/ui_02_sql_3way.png}
+    \caption{Tab 2 (SQL Workbench): Replica-Aware Co-located 3-Way JOIN (\texttt{science}) pushed in parallel to \texttt{dbms1, dbms2}.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.485\textwidth}
+    \centering
+    \framedshot{\textwidth}{figures/ui/ui_03_top5_hdfs_video.png}
+    \caption{Tab 3 (Top-5 Popular Articles): \texttt{Be-Read} metrics + HDFS full text, JPEG gallery, and live HTML5 H.264/AAC video playback.}
+  \end{subfigure}
+  \caption{Live Web Console verification of core requirements \textbf{F1--F5} on the two-host physical cluster.}
+  \label{fig:ui_core}
+\end{figure}
+
+\begin{figure}[tbp]
+  \centering
+  \begin{subfigure}[t]{0.485\textwidth}
+    \centering
+    \framedshot{\textwidth}{figures/ui/ui_04_failover_monitor.png}
+    \caption{Failover (\textbf{A1}): \texttt{dbms1} marked \texttt{down}; cross-host \texttt{dbms1\_standby} (\texttt{qjh002}) \texttt{promoted} with zero downtime.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.485\textwidth}
+    \centering
+    \framedshot{\textwidth}{figures/ui/ui_05_scaleout_monitor.png}
+    \caption{Scale-Out (\textbf{A2/A4}): \texttt{dbms3} joined as \texttt{primary} holding 5,500 articles, 5,500 \texttt{Be-Read} \& 22 \texttt{Popular-Rank} rows.}
+  \end{subfigure}
+  \\[8pt]
+  \begin{subfigure}[t]{0.92\textwidth}
+    \centering
+    \framedshot{\textwidth}{figures/ui/ui_06_ha_audit.png}
+    \caption{Tab 4 (Cluster Audit \& Event Log): Timestamped audit trail confirming online \texttt{SCALE\_OUT} (685.4\,ms), per-fragment \texttt{DATA\_MIGRATION}, and graceful \texttt{SCALE\_IN} (700.8\,ms, 11,022 rows drained cleanly back to \texttt{dbms2}).}
+  \end{subfigure}
+  \caption{Live Web Console verification of advanced capabilities \textbf{A1--A4} (Hot-Standby HA, Elastic Scaling, and Online Migration).}
+  \label{fig:ui_ha}
+\end{figure}
+
+% ======================================================================
+\section{Conclusion and Future Work}
+% ======================================================================
+
+In this project, we designed, implemented, and thoroughly evaluated a containerized multi-host Distributed Database Management System deployed across two physical servers (\texttt{qjh000} and \texttt{qjh002}). By uniting MySQL~8.0 horizontal and derived fragmentation with bidirectional cross-host GTID hot-standby replication, Redis~7 $O(1)$ version-invalidated caching, two-node Hadoop HDFS~3.3.6 datapath separation with native HTML5 video streaming, and a \texttt{sqlglot}-based distributed query optimizer, the system fulfills every core requirement (\textbf{F1--F5}) and all four optional advanced features (\textbf{A1--A4}) while delivering sub-10\,ms operational queries, 1.66\,s \texttt{Be-Read} computation, 20\,ms cross-host failover, and sub-second elastic fragment migration.
+
+Several promising directions remain for future work:
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+  \item \textbf{Cost-Based Query Optimization (CBO):} Incorporating live table histograms and cardinality estimators to automatically select optimal join orderings and broadcast vs.\ shuffle strategies on arbitrary $N$-way queries.
+  \item \textbf{Distributed Transactions (2PC / Percolator):} Extending cross-shard DML updates (such as dual-replica \texttt{Article} writes and \texttt{User.region} migrations) with Two-Phase Commit or distributed MVCC snapshots for strict ACID atomicity across shards under concurrent failures.
+  \item \textbf{Multi-Coordinator High Availability:} Deploying stateless coordinator replicas behind a load balancer with Raft/etcd-backed fragment metadata storage to eliminate the coordinator itself as a single point of failure.
+\end{enumerate}
+
+% ======================================================================
+\begin{thebibliography}{9}
+\bibitem{ozsu2020principles}
+M.~T. \"{O}zsu and P.~Valduriez, \emph{Principles of Distributed Database Systems}, 4th~ed. Springer, 2020.
+
+\bibitem{corbett2013spanner}
+J.~C. Corbett \emph{et~al.}, ``Spanner: Google's globally distributed database,'' \emph{ACM Transactions on Computer Systems (TOCS)}, vol.~31, no.~3, pp.~1--22, 2013.
+
+\bibitem{huang2020tidb}
+D.~Huang \emph{et~al.}, ``TiDB: A Raft-based HTAP database,'' \emph{Proceedings of the VLDB Endowment}, vol.~13, no.~12, pp.~3072--3084, 2020.
+
+\bibitem{shvachko2010hdfs}
+K.~Shvachko, H.~Kuang, S.~Radia, and R.~Chansler, ``The Hadoop Distributed File System,'' in \emph{IEEE Symposium on Mass Storage Systems and Technologies (MSST)}, 2010, pp.~1--10.
+
+\bibitem{mysql8}
+Oracle Corporation, ``MySQL 8.0 Reference Manual: Replication with Global Transaction Identifiers (GTIDs),'' 2024. \url{https://dev.mysql.com/doc/refman/8.0/en/replication-gtids.html}
+
+\bibitem{redis}
+Redis Ltd., ``Redis 7 Documentation: Eviction Policies and Pipelining,'' 2024. \url{https://redis.io/docs/}
+
+\bibitem{sqlglot}
+T.~Mao \emph{et~al.}, ``SQLGlot: Python SQL Parser and Transpiler,'' 2024. \url{https://github.com/tobymao/sqlglot}
+\end{thebibliography}
+
+% ======================================================================
+\newpage
+\appendix
+\section{System Operation Manual}
+% ======================================================================
+
+\subsection{Repository Structure}
+\begin{lstlisting}
+ddb-project/
+|-- docker/
+|   |-- qjh000/docker-compose.yml   # DBMS1, DBMS2-Standby, Redis, HDFS NN+DN1, Coordinator
+|   |-- qjh002/docker-compose.yml   # DBMS2, DBMS1-Standby, DBMS3, HDFS DN2
+|   |-- hdfs/*.xml                  # core-site.xml, hdfs-site-{nn,dn1,dn2}.xml
+|   `-- coordinator/Dockerfile      # Python 3.13 + FastAPI + sqlglot + PyMySQL + ffmpeg
+|-- coordinator/
+|   |-- config.py                   # Cluster topology & dynamic 11-fragment catalog
+|   |-- schema.py                   # 5-table DDL with primary/secondary InnoDB indexes
+|   |-- cluster_manager.py          # Pooling, GTID replication, auto-failover, scaling
+|   |-- cache_manager.py            # Redis look-aside cache & O(1) version invalidation
+|   |-- hdfs_client.py              # WebHDFS parallel upload/stream & JMX telemetry
+|   |-- bulk_loader.py              # Partitioned LOAD DATA LOCAL INFILE loader
+|   |-- query_engine.py             # sqlglot AST parser, optimizer & distributed executor
+|   |-- analytics.py                # Be-Read, Popular-Rank & Top-5 HDFS retrieval
+|   |-- monitor.py                  # Live DBMS, Redis, HDFS & latency telemetry
+|   `-- app.py                      # FastAPI REST API + Web Dashboard + MP4 media proxy
+|-- web/index.html                  # 4-tab Interactive Monitoring & Demo Console
+|-- cli/ddb_cli.py                  # Interactive SQL CLI client
+|-- scripts/
+|   |-- smoke_test.py               # Automated end-to-end verification suite (F1-F5, A1-A4)
+|   |-- run_benchmarks.py           # Full benchmark & figure generation pipeline
+|   |-- regenerate_figures.py       # Standalone publication-figure regenerator
+|   `-- record_demo.mjs             # Automated 1080p@24fps HD demo video recorder (CDP)
+|-- report/
+|   |-- report_and_manual.tex       # LaTeX source for this Report & System Manual
+|   |-- report_and_manual.pdf       # Compiled PDF deliverable
+|   |-- benchmark_results.json      # Raw benchmark measurements
+|   `-- figures/                    # 6 analytical plots + 6 live 1080p UI screenshots
+|-- demo_walkthrough.mp4            # 1080p@24fps end-to-end system demonstration video
+`-- DEMO_GUIDE.md                   # Complete live demo & recording script
+\end{lstlisting}
+
+\subsection{Prerequisites and Cross-Host Port Allocation}
+Both physical servers (\texttt{qjh000: 172.31.32.2} and \texttt{qjh002: 172.31.35.36}) require Docker Engine $\ge 24.0$ and Docker Compose~v2+. Required Docker images: \texttt{mysql:8.0}, \texttt{redis:7-alpine}, \texttt{apache/hadoop:3.3.6}, and \texttt{python:3.13-slim}. Table~\ref{tab:ports} lists all dedicated service ports (allocated in \texttt{23301}--\texttt{29870} to avoid conflict with co-resident services).
+
+\begin{table}[H]
+\centering
+\caption{Cross-Host Container and Port Allocation Reference.}
+\label{tab:ports}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Container Name} & \textbf{Host} & \textbf{Port(s)} & \textbf{Function} \\
+\midrule
+\texttt{ddb-dbms1} & \texttt{qjh000} & \texttt{23301} & MySQL 8.0 Primary (Beijing, science, daily) \\
+\texttt{ddb-dbms2-standby} & \texttt{qjh000} & \texttt{23304} & MySQL 8.0 Hot Standby of DBMS2 (GTID) \\
+\texttt{ddb-redis} & \texttt{qjh000} & \texttt{26379} & Redis 7 Cache (2\,GB, \texttt{allkeys-lru}) \\
+\texttt{ddb-hdfs-nn} & \texttt{qjh000} & \texttt{29000, 29870} & Hadoop HDFS 3.3.6 NameNode (RPC, WebHDFS) \\
+\texttt{ddb-hdfs-dn1} & \texttt{qjh000} & \texttt{29864, 29866, 29867} & Hadoop HDFS DataNode 1 \\
+\texttt{ddb-coordinator} & \texttt{qjh000} & \texttt{28080} & Distributed Coordinator REST API \& Web UI \\
+\midrule
+\texttt{ddb-dbms2} & \texttt{qjh002} & \texttt{23302} & MySQL 8.0 Primary (HK, science+tech, weekly/monthly) \\
+\texttt{ddb-dbms1-standby} & \texttt{qjh002} & \texttt{23303} & MySQL 8.0 Hot Standby of DBMS1 (GTID) \\
+\texttt{ddb-dbms3} & \texttt{qjh002} & \texttt{23305} & Elastic Expansion MySQL 8.0 Node \\
+\texttt{ddb-hdfs-dn2} & \texttt{qjh002} & \texttt{29865, 29868, 29869} & Hadoop HDFS DataNode 2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\needspace{10\baselineskip}
+\subsection{Installation and Deployment Steps}
+\textbf{Step 1: Generate the 10G Dataset.} Unpack \texttt{db-generation.rar} into \texttt{/home/yzwliam/ddb-project/data\_gen} on \texttt{qjh000} and generate \texttt{user.dat}, \texttt{article.dat}, \texttt{read.dat}, and \texttt{articles/}:
+\begin{lstlisting}[language=bash]
+cd /home/yzwliam/ddb-project/data_gen
+python3 run_gen_10g.py
+\end{lstlisting}
+
+\needspace{6\baselineskip}
+\textbf{Step 2: Launch Docker Compose Stacks on Both Hosts.}
+\begin{lstlisting}[language=bash]
+# On qjh000 (DC1):
+cd /home/yzwliam/ddb-project/docker/qjh000 && docker compose up -d --build
+
+# On qjh002 (DC2):
+cd /home/yzwliam/ddb-project/docker/qjh002 && docker compose up -d
+\end{lstlisting}
+
+\needspace{4\baselineskip}
+\textbf{Step 3: Initialize Schemas and Cross-Host GTID Replication.}
+\begin{lstlisting}[language=bash]
+curl -X POST http://172.31.32.2:28080/api/admin/init
+\end{lstlisting}
+
+\needspace{8\baselineskip}
+\textbf{Step 4: Bulk Load Structured Tables, Derive Analytics, and Upload Media to HDFS.}
+\begin{lstlisting}[language=bash]
+# 1) Bulk load User (10K), Article (10K), Read (1M)
+curl -X POST http://172.31.32.2:28080/api/bulk-load \
+  -H "Content-Type: application/json" \
+  -d '{"method":"load_data","upload_hdfs":false}'
+
+# 2) Compute Be-Read & Popular-Rank
+curl -X POST http://172.31.32.2:28080/api/analytics/populate-beread
+curl -X POST http://172.31.32.2:28080/api/analytics/populate-popular-rank
+
+# 3) Parallel upload of article media (text/images/videos) to cross-host HDFS
+curl -X POST http://172.31.32.2:28080/api/hdfs/upload \
+  -H "Content-Type: application/json" \
+  -d '{"limit_articles":500,"include_videos":true,"max_workers":24}'
+\end{lstlisting}
+
+\subsection{Operating the Web Console, CLI, and REST API}
+\textbf{Web Dashboard Access (via SSH Port Forwarding):}
+\begin{lstlisting}[language=bash]
+ssh -N -L 28080:172.31.32.2:28080 qjh000
+# Open http://localhost:28080 in Chrome/Edge
+\end{lstlisting}
+
+The Web Console provides four interactive views:
+\begin{itemize}[leftmargin=1.5em, itemsep=1.5pt]
+  \item \textbf{Tab 1 (Cluster Monitor \& Shards):} Real-time KPI cards, 5-node MySQL storage/GTID table, 11-fragment dynamic catalog, live HDFS DataNode blocks, and recent SQL telemetry.
+  \item \textbf{Tab 2 (Distributed SQL Workbench):} Nine one-click SQL/DML presets, toggleable \texttt{Redis Cache} / \texttt{Partition Pruning} / \texttt{Predicate \& Join Pushdown} ablation flags, live execution-plan visualizer, and result grid.
+  \item \textbf{Tab 3 (Top-5 Popular Articles):} Daily/Weekly/Monthly granularity selector with \texttt{[VIDEO]} bucket tagging, \texttt{Be-Read} metrics, HDFS full-text previews, JPEG galleries, and native HTML5 H.264/AAC video playback.
+  \item \textbf{Tab 4 (High Availability \& Dynamic Scaling):} One-click \texttt{DBMS1}/\texttt{DBMS2} failover \& failback, \texttt{+DBMS3} elastic expansion, \texttt{-DBMS3} graceful drop, analytical recomputation, and the timestamped Cluster Audit Log.
+\end{itemize}
+
+\needspace{8\baselineskip}
+\textbf{Interactive SQL CLI:}
+\begin{lstlisting}[language=bash]
+python3 cli/ddb_cli.py --url http://172.31.32.2:28080
+# Inside CLI:
+#   ddb> SELECT u.uid, u.name, a.title FROM user u JOIN user_read r ON u.uid=r.uid JOIN article a ON r.aid=a.aid WHERE a.category='science' LIMIT 10
+#   ddb> :monitor
+#   ddb> :top5 daily
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\caption{Coordinator REST API Endpoint Quick Reference (\texttt{http://172.31.32.2:28080}).}
+\label{tab:api}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+\texttt{GET} & \texttt{/api/health}, \texttt{/api/monitor} & Liveness probe and full 5-node MySQL / Redis / HDFS / latency telemetry. \\
+\texttt{POST} & \texttt{/api/admin/init} & Provision all 5 schemas and configure bidirectional cross-host GTID replication. \\
+\texttt{POST} & \texttt{/api/bulk-load}, \texttt{/api/hdfs/upload} & Partitioned structured bulk load (\texttt{load\_data} / \texttt{batched\_insert}) and WebHDFS upload. \\
+\texttt{POST} & \texttt{/api/query} & Execute distributed SQL/DML with \texttt{enable\_cache}, \texttt{enable\_pruning}, \texttt{enable\_pushdown}. \\
+\texttt{POST} & \texttt{/api/analytics/populate-beread} & Two-phase shard pushdown computation of \texttt{Be-Read} table. \\
+\texttt{POST} & \texttt{/api/analytics/populate-popular-rank} & Compute and shard daily/weekly/monthly \texttt{Popular-Rank} buckets. \\
+\texttt{GET} & \texttt{/api/analytics/popular/top5} & Retrieve Top-5 articles joined with \texttt{Be-Read} + \texttt{Article} + HDFS media links. \\
+\texttt{GET} & \texttt{/api/media/article/\{aid\}/\{file\}} & Stream text, JPEG images, or lossless MP4-remuxed HDFS videos (HTTP~206). \\
+\texttt{POST} & \texttt{/api/cluster/failover/\{shard\}} & Simulate primary outage and promote cross-host GTID standby (\texttt{dbms1}/\texttt{dbms2}). \\
+\texttt{POST} & \texttt{/api/cluster/failback/\{shard\}} & Catch up recovered primary via GTID (\texttt{RPO=0}) and re-arm standby replication. \\
+\texttt{POST} & \texttt{/api/cluster/expand}, \texttt{/api/cluster/drop} & Online cluster scale-out (\texttt{+DBMS3}) and graceful drain/drop (\texttt{-DBMS3}). \\
+\texttt{POST} & \texttt{/api/cache/flush} & Clear Redis cache entries and reset hit/miss counters. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\needspace{6\baselineskip}
+\subsection{Verification, Benchmarking, Demo Reproduction, and Troubleshooting}
+\begin{lstlisting}[language=bash]
+# 1) Automated end-to-end verification suite (verifies F1-F5 & A1-A4)
+python3 scripts/smoke_test.py
+
+# 2) Reproduce full benchmark suite & regenerate publication figures
+docker exec -e BENCH_OUT_DIR=/tmp/report ddb-coordinator python3 /app/run_benchmarks.py
+
+# 3) Record automated 1080p@24fps walkthrough video & clean UI screenshots
+node scripts/record_demo.mjs
+
+# 4) Recompile this Report & System Manual PDF (requires tectonic)
+cd report && tectonic report_and_manual.tex
+\end{lstlisting}
+
+\textbf{Common Operational Checks \& Troubleshooting:}
+\begin{itemize}[leftmargin=1.5em, itemsep=1.5pt]
+  \item \textbf{Health \& Clean Cluster Verification:} Run \texttt{curl -s http://localhost:28080/api/health} (expects \texttt{\{"status":"ok","redis":true,"nodes":5\}}). After interactive demos, ensure any test rows (e.g., \texttt{aid='99999'}) are deleted and \texttt{DBMS3} is drained if returning to the baseline 2-node layout.
+  \item \textbf{HDFS WebHDFS 307 Redirects:} Both HDFS DataNodes run with \texttt{network\_mode: host} so NameNode redirects resolve directly to physical host IPs (\texttt{172.31.32.2:29864} and \texttt{172.31.35.36:29865}). Verify 2 Live DataNodes via Tab~1 or \texttt{http://172.31.32.2:29870/jmx}.
+  \item \textbf{GTID Standby Lag Check:} Confirm \texttt{GTID IO:Yes SQL:Yes Lag:0s} on both \texttt{dbms1\_standby} and \texttt{dbms2\_standby} in Tab~1; if a container restarted without re-attaching, invoke \texttt{POST /api/admin/init} to re-arm replication safely.
+\end{itemize}
+
+% ======================================================================
+\needspace{12\baselineskip}
+\section{Team Member Load Allocation}
+% ======================================================================
+
+In accordance with course requirements, the project workload was divided cleanly between two team members, with Member~1 serving as the leading role:
+
+% TODO: Replace Member 2 name and Student ID below before final submission.
+\begin{table}[H]
+\centering
+\caption{Project Workload Allocation Between Team Members.}
+\label{tab:roles}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.1cm} c X}
+\toprule
+\textbf{Team Member} & \textbf{Load} & \textbf{Primary Responsibilities} \\
+\midrule
+\textbf{Ziwei Yuan}\par(Leading Role)\par\texttt{2026310771} & 55\% &
+\begin{itemize}[leftmargin=1.2em, nosep, topsep=0pt]
+  \item Overall multi-host distributed architecture design and cross-host Docker Compose orchestration (\texttt{qjh000} \& \texttt{qjh002}).
+  \item Distributed SQL query engine (\texttt{sqlglot} parser, partition pruning, replica-aware routing, co-located join pushdown, hybrid semi-join, and two-phase aggregation).
+  \item Cross-host MySQL~8.0 GTID hot-standby failover, zero-loss failback, and dynamic node expansion/dropping with online fragment migration.
+  \item Report architecture, experimental evaluation analysis, live demo choreography, and final system integration.
+\end{itemize} \\
+\midrule
+\textbf{Member 2}\par\texttt{[Name / Student ID]} & 45\% &
+\begin{itemize}[leftmargin=1.2em, nosep, topsep=0pt]
+  \item High-speed partitioned bulk loader (\texttt{LOAD DATA LOCAL INFILE}) and cross-host Hadoop HDFS~3.3.6 WebHDFS client \& parallel multimedia ingestion.
+  \item Redis~7 caching middleware with $O(1)$ monotonic table-version invalidation.
+  \item Derived analytical pipelines (\texttt{Be-Read}, \texttt{Popular-Rank}, and Top-5 HDFS multimedia retrieval + video streaming) and real-time telemetry monitor (\texttt{monitor.py}).
+  \item Interactive Web Dashboard (\texttt{web/index.html}), CLI client, automated benchmark suite, and System Operation Manual.
+\end{itemize} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

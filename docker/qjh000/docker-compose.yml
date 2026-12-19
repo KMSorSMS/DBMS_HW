@@ -1,0 +1,128 @@
+name: ddb-qjh000
+
+services:
+  dbms1:
+    image: mysql:8.0
+    container_name: ddb-dbms1
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DDB_MYSQL_PASSWORD:-ddb_root_pass}
+      MYSQL_DATABASE: ddb
+    ports:
+      - "23301:3306"
+    volumes:
+      - ./mysql/dbms1.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ddb_dbms1_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DDB_MYSQL_PASSWORD:-ddb_root_pass}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  dbms2-standby:
+    image: mysql:8.0
+    container_name: ddb-dbms2-standby
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DDB_MYSQL_PASSWORD:-ddb_root_pass}
+      MYSQL_DATABASE: ddb
+    ports:
+      - "23304:3306"
+    volumes:
+      - ./mysql/dbms2-standby.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ddb_dbms2_standby_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DDB_MYSQL_PASSWORD:-ddb_root_pass}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: ddb-redis
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "2gb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports:
+      - "26379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  hdfs-nn:
+    image: apache/hadoop:3.3.6
+    container_name: ddb-hdfs-nn
+    restart: unless-stopped
+    network_mode: host
+    user: root
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HDFS_NAMENODE_USER: root
+    volumes:
+      - ../hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ../hdfs/hdfs-site-nn.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ddb_hdfs_nn_data:/hadoop_data
+    command: >
+      bash -c "
+      mkdir -p /hadoop_data/namenode &&
+      if [ ! -d /hadoop_data/namenode/current ]; then
+        /opt/hadoop/bin/hdfs namenode -format -clusterID ddb-cluster -nonInteractive -force;
+      fi &&
+      exec /opt/hadoop/bin/hdfs namenode
+      "
+
+  hdfs-dn1:
+    image: apache/hadoop:3.3.6
+    container_name: ddb-hdfs-dn1
+    restart: unless-stopped
+    network_mode: host
+    user: root
+    depends_on:
+      - hdfs-nn
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HDFS_DATANODE_USER: root
+    volumes:
+      - ../hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ../hdfs/hdfs-site-dn1.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ddb_hdfs_dn1_data:/hadoop_data
+    command: >
+      bash -c "
+      mkdir -p /hadoop_data/datanode &&
+      chmod 755 /hadoop_data/datanode &&
+      sleep 5 &&
+      exec /opt/hadoop/bin/hdfs datanode
+      "
+
+  coordinator:
+    build:
+      context: ../..
+      dockerfile: docker/coordinator/Dockerfile
+    container_name: ddb-coordinator
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - dbms1
+      - dbms2-standby
+      - redis
+      - hdfs-nn
+    environment:
+      DDB_PORT: "28080"
+      DDB_MYSQL_PASSWORD: ${DDB_MYSQL_PASSWORD:-ddb_root_pass}
+      DDB_QJH000_IP: "172.31.32.2"
+      DDB_QJH002_IP: "172.31.35.36"
+      DDB_REDIS_HOST: "172.31.32.2"
+      DDB_REDIS_PORT: "26379"
+      DDB_HDFS_URL: "http://172.31.32.2:29870"
+      DDB_DATA_DIR: "/data_gen"
+    volumes:
+      - /home/yzwliam/ddb-project/data_gen:/data_gen:ro
+      - /home/yzwliam/ddb-project/coordinator:/app/coordinator
+      - /home/yzwliam/ddb-project/web:/app/web
+
+volumes:
+  ddb_dbms1_data:
+  ddb_dbms2_standby_data:
+  ddb_hdfs_nn_data:
+  ddb_hdfs_dn1_data:

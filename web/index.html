@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DDBMS Distributed Data Center Console</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(90deg, #0f172a, #1e293b);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #1e293b; border: 1px solid var(--border); color: var(--text);
+    }
+    .badge.ok { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.4); color: #4ade80; }
+    .badge.warn { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .badge.err { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #f87171; }
+    .badge.info { background: rgba(56,189,248,0.15); border-color: rgba(56,189,248,0.4); color: #38bdf8; }
+    .badge.purple { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.4); color: #c4b5fd; }
+
+    nav {
+      display: flex; gap: 6px; padding: 12px 24px; background: var(--surface);
+      border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    nav button {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+      transition: all 0.15s;
+    }
+    nav button:hover { color: var(--text); background: var(--surface-2); }
+    nav button.active {
+      color: #0b1120; background: var(--accent); border-color: var(--accent);
+    }
+
+    main { max-width: 1440px; margin: 0 auto; padding: 20px 24px 60px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--text); }
+    .kpi { font-size: 26px; font-weight: 800; color: var(--accent); margin: 4px 0; }
+    .sub { font-size: 12px; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #1e293b; }
+    th { color: var(--muted); font-weight: 600; background: rgba(30,41,59,0.5); position: sticky; top: 0; }
+    tr:hover td { background: rgba(56,189,248,0.05); }
+    .table-wrap { overflow-x: auto; max-height: 440px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+
+    textarea, input, select {
+      background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    textarea { width: 100%; min-height: 110px; resize: vertical; }
+
+    .btn {
+      background: var(--accent); color: #0b1120; border: none; border-radius: 8px;
+      padding: 8px 14px; font-weight: 700; font-size: 13px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn.danger { background: var(--red); color: #fff; }
+    .btn.success { background: var(--green); color: #052e16; }
+    .btn.warn { background: var(--amber); color: #1c1917; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .preset-btn {
+      background: #1e293b; color: #cbd5e1; border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    pre {
+      background: #020617; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-size: 12px; color: #cbd5e1; margin: 8px 0 0;
+    }
+    .article-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    .media-gallery { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .media-gallery img {
+      height: 140px; border-radius: 8px; border: 1px solid var(--border); object-fit: cover;
+      background: #0f172a;
+    }
+    .text-preview {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 13px; color: #cbd5e1; max-height: 180px; overflow-y: auto;
+      white-space: pre-wrap; margin-top: 10px;
+    }
+    .toggle-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    .toast {
+      position: fixed; bottom: 20px; right: 24px; background: #1e293b; border: 1px solid var(--accent);
+      color: var(--text); padding: 12px 18px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      display: none; z-index: 100; max-width: 480px; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span style="font-size:22px;">&#9881;</span>
+      <div>
+        <h1>DDBMS Distributed Data Center Console</h1>
+        <div class="sub">Cross-Host Docker Cluster: DC1 (qjh000 / 172.31.32.2) &harr; DC2 (qjh002 / 172.31.35.36)</div>
+      </div>
+    </div>
+    <div class="row">
+      <span id="hdr-status" class="badge info">Connecting...</span>
+      <button class="btn secondary" onclick="refreshMonitor()">&#8635; Refresh</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="active" onclick="switchTab('monitor', this)">1. Cluster Monitor &amp; Shards</button>
+    <button onclick="switchTab('sql', this)">2. Distributed SQL Workbench</button>
+    <button onclick="switchTab('popular', this)">3. Top-5 Popular Articles (HDFS Media)</button>
+    <button onclick="switchTab('ha', this)">4. High Availability &amp; Dynamic Scaling</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: MONITOR -->
+    <section id="tab-monitor" class="tab active">
+      <div class="grid grid-4" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="sub">Active DBMS Nodes</div>
+          <div class="kpi" id="kpi-nodes">-</div>
+          <div class="sub" id="kpi-nodes-sub">Loading...</div>
+        </div>
+        <div class="card">
+          <div class="sub">Redis Cache Hit Rate</div>
+          <div class="kpi" id="kpi-redis">-</div>
+          <div class="sub" id="kpi-redis-sub">Loading...</div>
+        </div>
+        <div class="card">
+          <div class="sub">Hadoop HDFS Cluster</div>
+          <div class="kpi" id="kpi-hdfs">-</div>
+          <div class="sub" id="kpi-hdfs-sub">Loading...</div>
+        </div>
+        <div class="card">
+          <div class="sub">Coordinator Query Latency</div>
+          <div class="kpi" id="kpi-lat">-</div>
+          <div class="sub" id="kpi-lat-sub">P50 / P95 / P99</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2>DBMS Storage Nodes (Primary / Hot Standby / Elastic Expansion)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Node ID</th>
+                <th>Data Center / Host:Port</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Ping</th>
+                <th>User</th>
+                <th>Article</th>
+                <th>Read</th>
+                <th>Be-Read</th>
+                <th>Popular-Rank</th>
+                <th>Size (MB)</th>
+                <th>Workload / Replication</th>
+              </tr>
+            </thead>
+            <tbody id="nodes-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h2>Dynamic Fragmentation &amp; Replication Catalog</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Fragment ID</th><th>Table</th><th>Predicate</th><th>Owning Shard(s)</th></tr>
+              </thead>
+              <tbody id="frags-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Hadoop HDFS Live DataNodes &amp; Recent Queries</h2>
+          <div id="hdfs-dn-box" style="margin-bottom:12px;"></div>
+          <div class="table-wrap" style="max-height:260px;">
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Type</th><th>Strategy</th><th>Shards</th><th>Cache</th><th>ms</th></tr>
+              </thead>
+              <tbody id="recent-q-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SQL WORKBENCH -->
+    <section id="tab-sql" class="tab">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Distributed SQL Query &amp; DML Workbench</h2>
+        <div class="presets">
+          <button class="preset-btn" onclick="setSql(`SELECT uid, name, region, dept, obtainedCredits FROM user WHERE region = 'Beijing' LIMIT 15`)">Pruned: Beijing Users</button>
+          <button class="preset-btn" onclick="setSql(`SELECT aid, title, category, language, authors FROM article WHERE category = 'science' LIMIT 15`)">Replica: Science Articles</button>
+          <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, r.aid, r.readTimeLength, r.agreeOrNot FROM user u JOIN user_read r ON u.uid = r.uid WHERE u.region = 'Hong Kong' AND r.agreeOrNot = 1 LIMIT 20`)">Co-located JOIN: User &bowtie; Read</button>
+          <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 AND a.category = 'science' LIMIT 20`)">Replica-Aware 3-Way JOIN</button>
+          <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20`)">Cross-Shard 3-Way JOIN</button>
+          <button class="preset-btn" onclick="setSql(`SELECT region, COUNT(*) AS user_cnt, AVG(obtainedCredits) AS avg_credits FROM user GROUP BY region`)">Distributed GROUP BY Agg</button>
+          <button class="preset-btn" onclick="setSql(`SELECT a.aid, a.title, a.category, b.readNum, b.agreeNum, b.shareNum FROM article a JOIN be_read b ON a.aid = b.aid ORDER BY b.readNum DESC LIMIT 10`)">Top Articles (Article &bowtie; Be-Read)</button>
+          <button class="preset-btn" onclick="setSql(`INSERT INTO article (timestamp, id, aid, title, category, abstract, articleTags, authors, language, text, image, video) VALUES (1700000000000, 'a99999', '99999', 'Distributed DB Demo', 'science', 'Live replicated insert test', 'tags1', 'author_demo', 'en', 'text_a0.txt', 'image_a0_0.jpg,', '')`)">INSERT Science (Dual Replica)</button>
+          <button class="preset-btn" onclick="setSql(`UPDATE user SET obtainedCredits = 99 WHERE uid = '0'`)">UPDATE User Credits</button>
+        </div>
+
+        <textarea id="sql-input">SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20</textarea>
+
+        <div class="row" style="margin-top:10px; justify-content:space-between;">
+          <div class="row">
+            <label class="toggle-label"><input type="checkbox" id="opt-cache" checked /> Redis Cache</label>
+            <label class="toggle-label"><input type="checkbox" id="opt-pruning" checked /> Partition Pruning</label>
+            <label class="toggle-label"><input type="checkbox" id="opt-pushdown" checked /> Predicate &amp; Join Pushdown</label>
+          </div>
+          <div class="row">
+            <button class="btn secondary" onclick="flushCache()">Flush Redis Cache</button>
+            <button class="btn" id="btn-run-sql" onclick="runSql()">&#9654; Execute SQL</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="sql-plan-card" class="card" style="margin-bottom:16px; display:none;">
+        <h2>Distributed Execution Plan &amp; Performance Breakdown</h2>
+        <div class="row" id="plan-badges" style="margin-bottom:10px;"></div>
+        <div id="plan-subqueries"></div>
+      </div>
+
+      <div id="sql-result-card" class="card" style="display:none;">
+        <h2 id="sql-result-title">Query Result</h2>
+        <div class="table-wrap">
+          <table id="sql-result-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TOP-5 POPULAR ARTICLES -->
+    <section id="tab-popular" class="tab">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <h2>Top-5 Popular Articles &amp; HDFS Multimedia Retrieval</h2>
+            <div class="sub">Joins Popular-Rank (Daily&rarr;DBMS1, Weekly/Monthly&rarr;DBMS2) + Be-Read + Article, streaming text/images/videos from Hadoop HDFS.</div>
+          </div>
+          <div class="row">
+            <select id="pop-gran" onchange="loadBuckets()">
+              <option value="daily">Daily (DBMS1)</option>
+              <option value="weekly">Weekly (DBMS2)</option>
+              <option value="monthly">Monthly (DBMS2)</option>
+            </select>
+            <select id="pop-bucket" onchange="loadTop5()"></select>
+            <label class="toggle-label"><input type="checkbox" id="pop-cache" checked /> Cache</label>
+            <button class="btn" onclick="loadTop5()">Load Top-5</button>
+            <button class="btn warn" onclick="loadVideoArticles()">&#127909; Featured HDFS Videos</button>
+          </div>
+        </div>
+        <div id="pop-meta" class="row" style="margin-top:12px;"></div>
+      </div>
+      <div id="pop-articles"></div>
+    </section>
+
+    <!-- TAB 4: HA & SCALING -->
+    <section id="tab-ha" class="tab">
+      <div class="grid grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <h2>Cross-Host Hot Standby Fault Tolerance (MySQL GTID)</h2>
+          <p class="sub">
+            DBMS1 (qjh000) replicates continuously to DBMS1-Standby (qjh002), and DBMS2 (qjh002) replicates to DBMS2-Standby (qjh000).
+            Trigger a primary failure below to observe instant promotion &amp; zero-downtime routing, then failback with zero data loss.
+          </p>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn danger" onclick="haAction('/api/cluster/failover/dbms1?simulate_outage=true', 'Failover DBMS1 -> qjh002 Standby')">Simulate DBMS1 Outage (Failover)</button>
+            <button class="btn success" onclick="haAction('/api/cluster/failback/dbms1', 'Recover & Failback DBMS1')">Recover &amp; Failback DBMS1</button>
+          </div>
+          <div class="row">
+            <button class="btn danger" onclick="haAction('/api/cluster/failover/dbms2?simulate_outage=true', 'Failover DBMS2 -> qjh000 Standby')">Simulate DBMS2 Outage (Failover)</button>
+            <button class="btn success" onclick="haAction('/api/cluster/failback/dbms2', 'Recover & Failback DBMS2')">Recover &amp; Failback DBMS2</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Dynamic DBMS Expansion, Dropping &amp; Data Migration</h2>
+          <p class="sub">
+            Dynamically join DBMS3 (qjh002:23305) into the cluster and migrate <code>article_technology</code>, <code>beread_technology</code>,
+            <code>popular_weekly</code>, and <code>popular_monthly</code> online; or gracefully drain &amp; drop DBMS3 at will.
+          </p>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn" onclick="postJson('/api/cluster/expand', {node_id:'dbms3'}, 'Joining DBMS3 & Migrating Fragments')">+ Expand Cluster (Join DBMS3)</button>
+            <button class="btn warn" onclick="postJson('/api/cluster/drop', {node_id:'dbms3', target_shard:'dbms2'}, 'Draining & Dropping DBMS3')">- Drop DBMS3 (Drain to DBMS2)</button>
+          </div>
+          <div class="row">
+            <button class="btn secondary" onclick="postJson('/api/analytics/populate-beread', {}, 'Recomputing Be-Read Table')">Recompute Be-Read</button>
+            <button class="btn secondary" onclick="postJson('/api/analytics/populate-popular-rank', {}, 'Recomputing Popular-Rank')">Recompute Popular-Rank</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Last Operation Result</h2>
+        <pre id="ha-output">Ready. Click any action above to run live cluster operations.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Cluster Audit &amp; Event Log</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Timestamp</th><th>Event</th><th>Detail</th></tr></thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 4000);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+      if (id === 'monitor' || id === 'ha') refreshMonitor();
+      if (id === 'popular') loadBuckets();
+    }
+
+    function setSql(q) {
+      document.getElementById('sql-input').value = q;
+    }
+
+    async function refreshMonitor() {
+      try {
+        const res = await fetch('/api/monitor');
+        const data = await res.json();
+        document.getElementById('hdr-status').className = 'badge ok';
+        document.getElementById('hdr-status').textContent = 'Cluster Online · ' + data.timestamp;
+
+        // KPIs
+        const nodes = Object.values(data.dbms_nodes);
+        const onlineNodes = nodes.filter(n => n.online).length;
+        document.getElementById('kpi-nodes').textContent = `${onlineNodes} / ${nodes.length}`;
+        document.getElementById('kpi-nodes-sub').textContent = nodes.map(n => `${n.node_id}:${n.status}`).join(' · ');
+
+        const rd = data.redis;
+        document.getElementById('kpi-redis').textContent = `${rd.hit_rate_pct ?? 0}%`;
+        document.getElementById('kpi-redis-sub').textContent = `Hits: ${rd.hits} · Misses: ${rd.misses} · Keys: ${rd.total_keys ?? 0} · ${rd.used_memory_mb ?? 0} MB`;
+
+        const hd = data.hdfs;
+        document.getElementById('kpi-hdfs').textContent = hd.online ? `${hd.live_datanodes.length} Live DNs` : 'Offline';
+        document.getElementById('kpi-hdfs-sub').textContent = `Files: ${hd.files_total} · Blocks: ${hd.blocks_total} · Used: ${hd.used_mb} MB / ${hd.capacity_gb} GB`;
+
+        const cd = data.coordinator;
+        document.getElementById('kpi-lat').textContent = `${cd.latency_ms.p50} ms`;
+        document.getElementById('kpi-lat-sub').textContent = `P95: ${cd.latency_ms.p95} ms · P99: ${cd.latency_ms.p99} ms · Queries: ${cd.total_queries}`;
+
+        // Nodes Table
+        const ntbody = document.getElementById('nodes-tbody');
+        ntbody.innerHTML = nodes.map(n => {
+          const stClass = n.status === 'healthy' ? 'ok' : (n.status === 'promoted' ? 'purple' : (n.status === 'down' ? 'err' : 'warn'));
+          const t = n.tables || {};
+          const w = n.workload || {};
+          let extra = n.online ? `QPS: ${w.avg_qps ?? 0} · Conns: ${w.threads_connected ?? 0}` : (n.error || 'Offline');
+          if (n.replication) {
+            extra += ` | GTID IO:${n.replication.io_running} SQL:${n.replication.sql_running} Lag:${n.replication.seconds_behind}s`;
+          }
+          if (n.active_node_id && n.active_node_id !== n.node_id) {
+            extra = `FAILOVER -> ${n.active_node_id} | ` + extra;
+          }
+          return `<tr>
+            <td><strong>${n.node_id}</strong></td>
+            <td>${n.dc_label}<br><span class="sub">${n.host}:${n.port}</span></td>
+            <td><span class="badge info">${n.role}</span></td>
+            <td><span class="badge ${stClass}">${n.status}</span></td>
+            <td>${n.ping_ms !== null ? n.ping_ms + ' ms' : '-'}</td>
+            <td>${(t.user?.rows ?? 0).toLocaleString()}</td>
+            <td>${(t.article?.rows ?? 0).toLocaleString()}</td>
+            <td>${(t.user_read?.rows ?? 0).toLocaleString()}</td>
+            <td>${(t.be_read?.rows ?? 0).toLocaleString()}</td>
+            <td>${(t.popular_rank?.rows ?? 0).toLocaleString()}</td>
+            <td>${n.total_size_mb}</td>
+            <td class="sub">${extra}</td>
+          </tr>`;
+        }).join('');
+
+        // Fragments Table
+        const ftbody = document.getElementById('frags-tbody');
+        ftbody.innerHTML = Object.values(data.fragments).map(f => `
+          <tr>
+            <td><code>${f.fragment_id}</code></td>
+            <td><strong>${f.table}</strong></td>
+            <td><code>${f.predicate}</code></td>
+            <td>${f.owners.map(o => `<span class="badge info">${o}</span>`).join(' ')}</td>
+          </tr>
+        `).join('');
+
+        // HDFS DataNodes
+        document.getElementById('hdfs-dn-box').innerHTML = hd.live_datanodes.map(dn => `
+          <span class="badge ok" style="margin-right:6px; margin-bottom:6px;">
+            DN ${dn.xferaddr} · Blocks: ${dn.num_blocks} · Used: ${dn.used_mb} MB
+          </span>
+        `).join('') || '<span class="badge err">No live DataNodes</span>';
+
+        // Recent Queries
+        document.getElementById('recent-q-tbody').innerHTML = (cd.recent_queries || []).map(q => `
+          <tr>
+            <td>${q.time}</td>
+            <td><span class="badge info">${q.type}</span></td>
+            <td class="sub">${q.strategy}</td>
+            <td>${(q.target_shards || []).join(',')}</td>
+            <td>${q.cache_hit ? '<span class="badge ok">HIT</span>' : '<span class="badge">MISS</span>'}</td>
+            <td><strong>${q.total_ms}</strong></td>
+          </tr>
+        `).join('');
+
+        // Events
+        document.getElementById('events-tbody').innerHTML = (data.events || []).map(e => `
+          <tr>
+            <td class="sub">${e.time}</td>
+            <td><span class="badge purple">${e.type}</span></td>
+            <td>${e.detail}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        document.getElementById('hdr-status').className = 'badge err';
+        document.getElementById('hdr-status').textContent = 'Connection Error';
+      }
+    }
+
+    async function runSql() {
+      const btn = document.getElementById('btn-run-sql');
+      btn.disabled = true;
+      btn.textContent = 'Running...';
+      try {
+        const res = await fetch('/api/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sql: document.getElementById('sql-input').value,
+            enable_cache: document.getElementById('opt-cache').checked,
+            enable_pruning: document.getElementById('opt-pruning').checked,
+            enable_pushdown: document.getElementById('opt-pushdown').checked,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Query failed');
+
+        const planCard = document.getElementById('sql-plan-card');
+        planCard.style.display = 'block';
+        const p = data.plan || {};
+        const tm = data.timing_ms || {};
+        document.getElementById('plan-badges').innerHTML = `
+          <span class="badge purple">Strategy: ${p.strategy || data.type}</span>
+          <span class="badge info">Target Shards: ${(p.target_shards || []).join(', ') || 'none'}</span>
+          ${(p.pruned_shards && p.pruned_shards.length) ? `<span class="badge ok">Pruned: ${p.pruned_shards.join(', ')}</span>` : ''}
+          ${p.cache_hit ? `<span class="badge ok">REDIS CACHE HIT</span>` : `<span class="badge">DB Execution</span>`}
+          <span class="badge warn">Total: ${tm.total_ms} ms (Parse ${tm.parse_ms || 0} / Plan ${tm.plan_ms || 0} / DB ${tm.db_ms || 0} / Merge ${tm.merge_ms || 0})</span>
+        `;
+        document.getElementById('plan-subqueries').innerHTML = p.pushed_sql
+          ? `<pre>${JSON.stringify(p.pushed_sql, null, 2)}</pre>`
+          : '';
+
+        const resCard = document.getElementById('sql-result-card');
+        resCard.style.display = 'block';
+        const tbl = document.getElementById('sql-result-table');
+        if (data.type === 'SELECT') {
+          document.getElementById('sql-result-title').textContent = `Query Result (${data.row_count} rows)`;
+          const cols = data.columns || [];
+          const thead = '<thead><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead>';
+          const tbody = '<tbody>' + (data.rows || []).slice(0, 200).map(r =>
+            '<tr>' + cols.map(c => `<td>${r[c] ?? ''}</td>`).join('') + '</tr>'
+          ).join('') + '</tbody>';
+          tbl.innerHTML = thead + tbody;
+        } else {
+          document.getElementById('sql-result-title').textContent = `DML Result (${data.type})`;
+          tbl.innerHTML = `<tbody><tr><td><pre>${JSON.stringify(data, null, 2)}</pre></td></tr></tbody>`;
+        }
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '&#9654; Execute SQL';
+      }
+    }
+
+    async function flushCache() {
+      await fetch('/api/cache/flush', { method: 'POST' });
+      showToast('Redis cache flushed');
+      refreshMonitor();
+    }
+
+    async function loadBuckets() {
+      const gran = document.getElementById('pop-gran').value;
+      const res = await fetch(`/api/analytics/popular/buckets?granularity=${gran}`);
+      const data = await res.json();
+      const buckets = data.buckets || [];
+      const sel = document.getElementById('pop-bucket');
+      sel.innerHTML = buckets.map(b =>
+        `<option value="${b.id}">${b.bucket} (${b.date_utc})${b.has_video ? ' [VIDEO]' : ''}</option>`
+      ).join('');
+      // Auto-select the latest bucket containing an HDFS video if available for immediate demo showcase
+      const firstVid = buckets.find(b => b.has_video);
+      if (firstVid) sel.value = firstVid.id;
+      loadTop5();
+    }
+
+    function renderArticleCards(data) {
+      const tm = data.timing_ms || {};
+      document.getElementById('pop-meta').innerHTML = `
+        <span class="badge info">Popular-Rank Shard: ${data.popular_rank_shard}</span>
+        <span class="badge purple">Article &bowtie; Be-Read Shards: ${(data.join_shards || []).join(', ')}</span>
+        <span class="badge ${data.cache_hit ? 'ok' : ''}">${data.cache_hit ? 'REDIS HIT' : 'LIVE DB + HDFS'}</span>
+        <span class="badge warn">Total: ${tm.total_ms} ms (DB Join ${tm.db_join_ms} ms · HDFS ${tm.hdfs_fetch_ms} ms)</span>
+      `;
+      document.getElementById('pop-articles').innerHTML = (data.articles || []).map(a => `
+        <div class="article-card">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <span class="badge purple">#${a.rank}</span>
+              <strong style="font-size:16px; margin-left:6px;">${a.title}</strong>
+              <span class="badge info" style="margin-left:6px;">aid=${a.aid}</span>
+              <span class="badge" style="margin-left:4px;">${a.category}</span>
+              <span class="badge" style="margin-left:4px;">shard: ${a.source_shard}</span>
+              <span class="badge ok" style="margin-left:4px;">media: ${a.media.storage_source}</span>
+              ${a.media.video ? `<span class="badge warn" style="margin-left:4px;">&#127909; HDFS Video</span>` : ''}
+            </div>
+            <div class="row">
+              <span class="badge ok">Reads: ${a.stats.readNum}</span>
+              <span class="badge info">Agrees: ${a.stats.agreeNum}</span>
+              <span class="badge">Comments: ${a.stats.commentNum}</span>
+              <span class="badge warn">Shares: ${a.stats.shareNum}</span>
+            </div>
+          </div>
+          <div class="sub" style="margin-top:6px;">Authors: ${a.authors} · Tags: ${a.articleTags} · Lang: ${a.language} · Abstract: ${a.abstract}</div>
+          <div class="text-preview">${(a.media.text_content || '').replace(/</g, '&lt;')}</div>
+          <div class="media-gallery">
+            ${(a.media.images || []).map(img => `<img src="${img.url}" alt="${img.filename}" title="${img.filename}" loading="lazy" />`).join('')}
+          </div>
+          ${a.media.video ? `
+            <div style="margin-top:12px; background:#020617; border:1px solid #334155; border-radius:10px; padding:12px;">
+              <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+                <span class="badge warn">&#127909; Live HDFS Video Player: ${a.media.video.filename} (Lossless H.264/AAC Stream)</span>
+                <a class="btn secondary" style="padding:4px 10px; font-size:12px;" href="${a.media.video.raw_url || a.media.video.url}" target="_blank">Download Raw .flv</a>
+              </div>
+              <video controls preload="metadata" style="width:100%; max-width:560px; border-radius:8px; background:#000; display:block;">
+                <source src="${a.media.video.url}" type="video/mp4" />
+                Your browser does not support HTML5 video playback.
+              </video>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function loadTop5() {
+      const gran = document.getElementById('pop-gran').value;
+      const bucket = document.getElementById('pop-bucket').value;
+      const useCache = document.getElementById('pop-cache').checked;
+      const url = `/api/analytics/popular/top5?granularity=${gran}&enable_cache=${useCache}` + (bucket ? `&bucket_id=${encodeURIComponent(bucket)}` : '');
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.error) {
+        document.getElementById('pop-articles').innerHTML = `<div class="card">${data.error}</div>`;
+        return;
+      }
+      renderArticleCards(data);
+    }
+
+    async function loadVideoArticles() {
+      showToast('Loading top articles with HDFS videos...');
+      const res = await fetch('/api/analytics/video-articles?limit=5');
+      const data = await res.json();
+      renderArticleCards(data);
+    }
+
+    async function haAction(url, label) {
+      showToast(label + '...');
+      const res = await fetch(url, { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('ha-output').textContent = JSON.stringify(data, null, 2);
+      showToast(res.ok ? `${label} completed!` : `Error: ${data.detail}`);
+      refreshMonitor();
+    }
+
+    async function postJson(url, body, label) {
+      showToast(label + '...');
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      document.getElementById('ha-output').textContent = JSON.stringify(data, null, 2);
+      showToast(res.ok ? `${label} completed!` : `Error: ${data.detail}`);
+      refreshMonitor();
+    }
+
+    // Initial load & periodic auto-refresh
+    refreshMonitor();
+    setInterval(() => {
+      if (document.getElementById('tab-monitor').classList.contains('active')) {
+        refreshMonitor();
+      }
+    }, 8000);
+  </script>
+</body>
+</html>
