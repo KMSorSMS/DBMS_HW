@@ -76,6 +76,7 @@ class BulkLoader:
         user_file = os.path.join(data_dir, "user.dat")
         if truncate:
             self._truncate_table_all_shards("user")
+            self.cluster.uid_region_map.clear()
 
         bj_shards = self.cluster.get_owners_for_fragment("user_beijing")
         hk_shards = self.cluster.get_owners_for_fragment("user_hongkong")
@@ -131,6 +132,7 @@ class BulkLoader:
         article_file = os.path.join(data_dir, "article.dat")
         if truncate:
             self._truncate_table_all_shards("article")
+            self.cluster.aid_category_map.clear()
 
         sci_shards = self.cluster.get_owners_for_fragment("article_science")
         tech_shards = self.cluster.get_owners_for_fragment("article_technology")

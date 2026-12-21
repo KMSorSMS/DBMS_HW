@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from coordinator.bulk_loader import _tsv_escape
 from coordinator.cache_manager import CacheManager
 from coordinator.cluster_manager import ClusterManager
 from coordinator.hdfs_client import HDFSClient
@@ -36,8 +33,7 @@ class AnalyticsEngine:
         Phase 3 (Fragment & Load): Write science -> DBMS1 & DBMS2 (replica), technology -> DBMS2 (or dbms3).
         """
         t0 = time.perf_counter()
-        if not self.cluster.aid_category_map:
-            self.cluster.load_routing_maps_from_db()
+        self.cluster.load_routing_maps_from_db(strict=True)
 
         read_shards = self.cluster.get_owners_for_table("user_read")
         agg_sql = """
@@ -131,79 +127,31 @@ class AnalyticsEngine:
         tech_shards = self.cluster.get_owners_for_fragment("beread_technology")
         all_target_shards = list(dict.fromkeys(sci_shards + tech_shards))
 
-        for s in all_target_shards:
-            self.cluster.execute_on_shard(s, "TRUNCATE TABLE `be_read`", fetch=False)
-
-        tmp_files: Dict[str, str] = {}
-        handles: Dict[str, Any] = {}
-        shard_counts: Dict[str, int] = {s: 0 for s in all_target_shards}
-        for s in all_target_shards:
-            fd, path = tempfile.mkstemp(prefix=f"ddb_beread_{s}_", suffix=".tsv")
-            os.close(fd)
-            tmp_files[s] = path
-            handles[s] = open(path, "w", encoding="utf-8", buffering=1024 * 1024)
-
-        sci_cnt = 0
-        tech_cnt = 0
-        try:
-            for aid, m in merged.items():
-                cat = self.cluster.aid_category_map.get(aid, "technology")
-                targets = sci_shards if cat == "science" else tech_shards
-                if cat == "science":
-                    sci_cnt += 1
-                else:
-                    tech_cnt += 1
-                row = (
-                    f"br{aid}",
-                    m["timestamp"],
-                    aid,
-                    m["readNum"],
-                    ",".join(m["readUids"]),
-                    m["commentNum"],
-                    ",".join(m["commentUids"]),
-                    m["agreeNum"],
-                    ",".join(m["agreeUids"]),
-                    m["shareNum"],
-                    ",".join(m["shareUids"]),
-                )
-                line = "\t".join(_tsv_escape(v) for v in row) + "\n"
-                for s in targets:
-                    handles[s].write(line)
-                    shard_counts[s] += 1
-            for h in handles.values():
-                h.close()
-
-            cols = ", ".join(f"`{c}`" for c in TABLE_COLUMNS["be_read"])
-
-            def _load_one(s: str, path: str) -> None:
-                conn = self.cluster.get_connection(s)
-                try:
-                    with conn.cursor() as cur:
-                        cur.execute(
-                            f"""
-                            LOAD DATA LOCAL INFILE %s
-                            REPLACE INTO TABLE `be_read`
-                            CHARACTER SET utf8mb4
-                            FIELDS TERMINATED BY '\t'
-                            LINES TERMINATED BY '\n'
-                            ({cols})
-                            """,
-                            (path,),
-                        )
-                finally:
-                    conn.close()
-
-            with ThreadPoolExecutor(max_workers=len(all_target_shards)) as pool:
-                futs = [pool.submit(_load_one, s, tmp_files[s]) for s in all_target_shards]
-                for f in futs:
-                    f.result()
-        finally:
-            for h in handles.values():
-                if not h.closed:
-                    h.close()
-            for p in tmp_files.values():
-                if os.path.exists(p):
-                    os.remove(p)
+        batches = {site: [] for site in all_target_shards}
+        sci_cnt = tech_cnt = 0
+        for aid, m in merged.items():
+            category = self.cluster.aid_category_map.get(aid)
+            if not category:
+                raise ValueError(f"Read refers to unknown article {aid}")
+            if category == "science":
+                sci_cnt += 1
+            else:
+                tech_cnt += 1
+            row = [f"br{aid}", m["timestamp"], aid]
+            for prefix in ("read", "comment", "agree", "share"):
+                row.extend([m[prefix + "Num"], ",".join(m[prefix + "Uids"])])
+            for shard in (sci_shards if category == "science" else tech_shards):
+                batches[shard].append(tuple(row))
+        shard_counts = {s: len(rows) for s, rows in batches.items()}
+        columns = TABLE_COLUMNS["be_read"]
+        names = ",".join(f"`{c}`" for c in columns)
+        marks = ",".join(["%s"] * len(columns))
+        # TRUNCATE implicitly commits. Keep deletion and replacement in one XA decision.
+        with self.cluster.tx.write(all_target_shards) as cursors:
+            for site, rows in batches.items():
+                cursors[site].execute("DELETE FROM be_read")
+                if rows:
+                    cursors[site].executemany(f"INSERT INTO be_read ({names}) VALUES ({marks})", rows)
 
         load_sec = round(time.perf_counter() - t_load, 3)
         self.cache.invalidate_tables(["be_read"])
@@ -413,7 +361,7 @@ class AnalyticsEngine:
             video_file = (rec.get("video") or "").strip()
             text_file = (rec.get("text") or "").strip()
             text_content = ""
-            storage_source = "hdfs"
+            storage_source = "unavailable"
             if text_file:
                 try:
                     raw_bytes, storage_source = self.hdfs.read_article_file(aid, text_file)
@@ -550,7 +498,7 @@ class AnalyticsEngine:
             text_file = (rec.get("text") or "").strip()
 
             text_content = ""
-            storage_source = "hdfs"
+            storage_source = "unavailable"
             if include_text_preview and text_file:
                 try:
                     raw_bytes, storage_source = self.hdfs.read_article_file(aid, text_file)

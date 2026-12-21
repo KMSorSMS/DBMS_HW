@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,6 +23,7 @@ class HDFSClient:
         self.base_url = base_url.rstrip("/")
         self.user = user
         self.base_dir = base_dir.rstrip("/")
+        self.allow_local = os.getenv("DDB_ALLOW_LOCAL_MEDIA", "0") == "1"
         self.session = requests.Session()
         adapter = HTTPAdapter(pool_connections=64, pool_maxsize=64)
         self.session.mount("http://", adapter)
@@ -86,8 +89,9 @@ class HDFSClient:
             allow_redirects=True,
             timeout=30,
         )
-        if resp.status_code != 200:
-            raise FileNotFoundError(f"HDFS file not found ({resp.status_code}): {hdfs_path}")
+        if resp.status_code == 404:
+            raise FileNotFoundError(hdfs_path)
+        resp.raise_for_status()
         return resp.content
 
     def stream_file(self, hdfs_path: str, chunk_size: int = 131072) -> Iterator[bytes]:
@@ -105,22 +109,19 @@ class HDFSClient:
                     yield chunk
 
     def read_article_file(self, aid: str, filename: str) -> Tuple[bytes, str]:
-        """Reads an article's unstructured file from HDFS (with local fallback only if not yet uploaded)."""
+        """Local reads require an explicit opt-in and only follow a genuine 404."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", aid) or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", filename):
+            raise ValueError("Invalid article media path")
         hdfs_path = f"{self.base_dir}/article{aid}/{filename}"
         try:
             return self.download_bytes(hdfs_path), "hdfs"
-        except Exception:
+        except FileNotFoundError:
+            if not self.allow_local:
+                raise
             local_path = os.path.join(DATA_DIR, "articles", f"article{aid}", filename)
-            if os.path.exists(local_path):
-                with open(local_path, "rb") as f:
-                    data = f.read()
-                # Lazy write-through to HDFS so subsequent reads come from HDFS
-                try:
-                    self.upload_bytes(hdfs_path, data, overwrite=True)
-                except Exception:
-                    pass
-                return data, "hdfs_lazy_populated"
-            raise FileNotFoundError(f"Article media not found in HDFS or local store: article{aid}/{filename}")
+            with open(local_path, "rb") as f:
+                logging.warning("HDFS missing %s, serving local fallback", hdfs_path)
+                return f.read(), "local_fallback"
 
     def upload_articles_directory(
         self,
@@ -136,6 +137,8 @@ class HDFSClient:
 
         tasks: List[Tuple[str, str]] = []
         if aids_subset is not None:
+            if any(not re.fullmatch(r"[0-9]+", aid) for aid in aids_subset):
+                raise ValueError("Expected numeric article IDs")
             dirs = [f"article{aid}" for aid in aids_subset]
         else:
             dirs = sorted(
@@ -195,7 +198,7 @@ class HDFSClient:
             "capacity_gb": 0.0,
             "used_mb": 0.0,
             "remaining_gb": 0.0,
-            "files_total": 0,
+            "files_total": None,
             "blocks_total": 0,
             "under_replicated_blocks": 0,
         }
@@ -215,9 +218,10 @@ class HDFSClient:
             metrics["capacity_gb"] = round(b.get("Total", 0) / (1024**3), 2)
             metrics["used_mb"] = round(b.get("Used", 0) / (1024**2), 2)
             metrics["remaining_gb"] = round(b.get("Free", 0) / (1024**3), 2)
-            metrics["files_total"] = b.get("TotalFiles", 0)
+            metrics["files_total"] = b.get("FilesTotal", b.get("TotalFiles"))
             metrics["blocks_total"] = b.get("TotalBlocks", 0)
-            metrics["under_replicated_blocks"] = b.get("NumberOfMissingBlocks", 0)
+            metrics["under_replicated_blocks"] = b.get("UnderReplicatedBlocks")
+            metrics["missing_blocks"] = b.get("NumberOfMissingBlocks")
 
             live_raw = json.loads(b.get("LiveNodes", "{}"))
             for name, info in live_raw.items():

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
+import os
 import threading
 import time
-from datetime import datetime
+from contextlib import closing
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import pymysql
@@ -22,13 +25,14 @@ from coordinator.config import (
     default_nodes,
     normalize_region,
 )
-from coordinator.schema import ALL_TABLES, DDL_STATEMENTS, PRIMARY_KEYS, TABLE_COLUMNS
+from coordinator.schema import DDL_STATEMENTS, PRIMARY_KEYS, TABLE_COLUMNS
+from coordinator.transactions import Transactions
 
 
 class ClusterManager:
     """Manages MySQL storage nodes, dynamic fragment routing, GTID hot-standby failover, and live scaling."""
 
-    def __init__(self) -> None:
+    def __init__(self, state_dir=None) -> None:
         self._lock = threading.RLock()
         self.nodes: Dict[str, NodeEndpoint] = default_nodes()
         self.fragments: Dict[str, FragmentSpec] = default_fragments()
@@ -46,9 +50,50 @@ class ClusterManager:
         self._stop_hb = threading.Event()
         self._hb_thread: Optional[threading.Thread] = None
 
+        self.tx = Transactions(state_dir or os.getenv("DDB_STATE_DIR", ".ddb-state"), self._connect_tx)
+        self._restore_routes(self.tx.journal.read("routes"))
+        self._first_miss = {}
+        self.on_route_change = lambda: None
+
+    def _routes(self):
+        return {"owners": {k: list(v.owners) for k, v in self.fragments.items()},
+                "active": {k: self.nodes[k].active_node_id for k in ("dbms1", "dbms2")}}
+
+    def _restore_routes(self, routes):
+        if routes is None:
+            return
+        with self._lock:
+            if routes["owners"].keys() != self.fragments.keys():
+                raise RuntimeError("Incompatible fragment catalog")
+            for fid, owners in routes["owners"].items():
+                if not owners or any(n not in ("dbms1", "dbms2", "dbms3") for n in owners):
+                    raise RuntimeError(f"Invalid owners for {fid}")
+                self.fragments[fid].owners = list(owners)
+            for logical, active in routes["active"].items():
+                n, physical = self.nodes[logical], self.nodes[active]
+                n.active_node_id, n.active_host, n.active_port = active, physical.host, physical.port
+                if logical != active:
+                    n.status, physical.status = "down", "promoted"
+            expanded = any("dbms3" in f.owners for f in self.fragments.values())
+            node = self.nodes["dbms3"]
+            node.role, node.status = ("primary", "healthy") if expanded else ("expansion", "dropped")
+
+    def recover(self):
+        self.tx.recover()
+        self._restore_routes(self.tx.journal.read("routes"))
+
+    def _connect_tx(self, shard_id):
+        host, port, active = self.resolve_shard_endpoint(shard_id)
+        if active in self.simulated_down:
+            raise ConnectionError(f"Active server {active} offline")
+        return pymysql.connect(host=host, port=port, user=MYSQL_USER, password=MYSQL_PASSWORD,
+                               database=MYSQL_DATABASE, autocommit=True, charset="utf8mb4",
+                               connect_timeout=3, read_timeout=120, write_timeout=120,
+                               cursorclass=pymysql.cursors.DictCursor)
+
     def _log_event(self, event_type: str, detail: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         ev = {
-            "time": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "time": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
             "type": event_type,
             "detail": detail,
             "extra": extra or {},
@@ -202,7 +247,7 @@ class ClusterManager:
         self._log_event("SCHEMA_INIT", f"Initialized schemas across nodes: {results}")
         return results
 
-    def setup_gtid_replication(self) -> Dict[str, Any]:
+    def setup_gtid_replication(self, only=None) -> Dict[str, Any]:
         """Configure cross-host MySQL 8.0 GTID replication for DBMS1->DBMS1-Standby and DBMS2->DBMS2-Standby."""
         pairs = [
             ("dbms1", "dbms1_standby"),
@@ -210,6 +255,10 @@ class ClusterManager:
         ]
         report: Dict[str, Any] = {}
         for primary_id, standby_id in pairs:
+            if only and primary_id != only:
+                continue
+            if self.nodes[primary_id].active_node_id != primary_id:
+                raise RuntimeError("Cannot reset replication on a promoted node")
             p = self.nodes[primary_id]
             s = self.nodes[standby_id]
             try:
@@ -325,11 +374,13 @@ class ClusterManager:
                 active_id = ep.active_node_id
                 ok, _, _ = self.ping_physical(active_id)
                 if ok:
+                    self._first_miss.pop(shard_id, None)
                     self._failure_counts[shard_id] = 0
                     self._seen_healthy.add(shard_id)
                     if self.nodes[active_id].status == "down":
                         self.nodes[active_id].status = "healthy"
                 else:
+                    self._first_miss.setdefault(shard_id, time.perf_counter())
                     self._failure_counts[shard_id] = self._failure_counts.get(shard_id, 0) + 1
                     self.nodes[active_id].status = "down"
                     if (
@@ -339,64 +390,85 @@ class ClusterManager:
                         and active_id == shard_id
                         and ep.standby_id
                     ):
-                        self.promote_standby(shard_id, reason="Auto-Failover: Primary missed 2 heartbeats")
+                        try:
+                            self.promote_standby(shard_id, "Two missed probes", mode="heartbeat")
+                        except Exception:
+                            logging.exception("Promotion failed for %s", shard_id)
             self._stop_hb.wait(1.5)
 
-    def promote_standby(self, shard_id: str, reason: str = "Manual Failover") -> Dict[str, Any]:
-        """Promote cross-host Hot Standby to active Primary for shard_id."""
-        t0 = time.perf_counter()
-        with self._lock:
-            primary = self.nodes[shard_id]
-            standby_id = primary.standby_id
-            if not standby_id:
-                raise ValueError(f"Shard {shard_id} has no standby configured")
-            standby = self.nodes[standby_id]
+    @staticmethod
+    def _wait_gtid(cur, target):
+        if not target:
+            raise RuntimeError("Missing GTID watermark")
+        cur.execute("SELECT WAIT_FOR_EXECUTED_GTID_SET(%s, 15)", (target,))
+        result = cur.fetchone()
+        if not result or result[0] != 0:
+            raise RuntimeError("GTID wait failed or timed out. Routing unchanged.")
 
-            # Promote MySQL standby to writable Primary
-            sconn = pymysql.connect(
-                host=standby.host,
-                port=standby.port,
-                user=MYSQL_USER,
-                password=MYSQL_PASSWORD,
-                autocommit=True,
-                connect_timeout=3,
-            )
-            with sconn.cursor() as cur:
+    def promote_standby(self, shard_id, reason="Manual switchover", mode="manual"):
+        with self.tx.gate.access(write=True), self._lock:
+            primary = self.nodes[shard_id]
+            if not primary.standby_id or primary.active_node_id != shard_id:
+                raise ValueError("Expected an active primary with a standby")
+            if mode == "heartbeat" and self.ping_physical(shard_id)[0]:
+                return {"status": "primary_recovered"}
+            standby = self.nodes[primary.standby_id]
+            t0 = time.perf_counter()
+            first = self._first_miss.get(shard_id)
+            delay = round((t0 - first) * 1000, 2) if mode == "heartbeat" and first else None
+            watermark = None
+            if mode != "heartbeat":
+                with closing(self._connect_tx(shard_id)) as conn, conn.cursor() as cur:
+                    cur.execute("SELECT @@GLOBAL.gtid_executed AS watermark")
+                    watermark = cur.fetchone()["watermark"]
+            with closing(pymysql.connect(host=standby.host, port=standby.port, user=MYSQL_USER,
+                                         password=MYSQL_PASSWORD, autocommit=True, connect_timeout=3,
+                                         read_timeout=20)) as conn, conn.cursor() as cur:
+                if mode != "heartbeat":
+                    self._wait_gtid(cur, watermark)
+                cur.execute("STOP REPLICA IO_THREAD")
+                cur.execute("SHOW REPLICA STATUS")
+                status = cur.fetchone()
+                if not status:
+                    raise RuntimeError("Standby replication is not configured")
+                st = dict(zip([d[0] for d in cur.description], status))
+                if st.get("Replica_SQL_Running") != "Yes" or st.get("Last_SQL_Errno"):
+                    raise RuntimeError("Standby applier is unhealthy")
+                if st.get("Retrieved_Gtid_Set"):
+                    self._wait_gtid(cur, st["Retrieved_Gtid_Set"])
+                cur.execute("XA RECOVER")
+                if cur.fetchall():
+                    raise RuntimeError("Prepared XA branches require reconciliation before promotion")
                 cur.execute("STOP REPLICA")
-                cur.execute("RESET REPLICA ALL")
                 cur.execute("SET GLOBAL super_read_only = OFF")
                 cur.execute("SET GLOBAL read_only = OFF")
-            sconn.close()
+            routes = self._routes()
+            routes["active"][shard_id] = standby.node_id
+            self.tx.journal.save("routes", routes)
+            self._restore_routes(routes)
+            if mode == "simulation":
+                self.simulated_down.add(shard_id)
+            self._failure_counts[shard_id] = 0
+            self._first_miss.pop(shard_id, None)
+            self.on_route_change()
+            ms = round((time.perf_counter() - t0) * 1000, 2)
+            metrics = dict(shard_id=shard_id, promoted=standby.node_id, mode=mode, reason=reason,
+                           promotion_ms=ms, first_miss_to_promotion_start_ms=delay)
+            event = self._log_event("FAILOVER", f"{mode}: promoted {standby.node_id} in {ms} ms", metrics)
+            return dict(status="promoted", active_node=standby.node_id, event=event,
+                        failover_ms=ms, **metrics)  # legacy alias measures promotion only
 
-            primary.status = "down"
-            primary.active_host = standby.host
-            primary.active_port = standby.port
-            primary.active_node_id = standby.node_id
-            standby.status = "promoted"
+    def simulate_node_failure(self, shard_id):
+        return self.promote_standby(shard_id, "Simulated routing change, MySQL remains online", "simulation")
 
-            elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-            ev = self._log_event(
-                "FAILOVER",
-                f"Promoted {standby_id} ({standby.host}:{standby.port}) to take over {shard_id} in {elapsed_ms} ms ({reason})",
-                {"shard_id": shard_id, "promoted": standby_id, "failover_ms": elapsed_ms, "reason": reason},
-            )
-            return {"status": "promoted", "shard_id": shard_id, "active_node": standby_id, "failover_ms": elapsed_ms, "event": ev}
-
-    def simulate_node_failure(self, shard_id: str) -> Dict[str, Any]:
-        """Simulate sudden failure of primary shard_id and immediately measure failover time."""
+    def failback_primary(self, shard_id):
+        """Hold coordinator writes through the GTID fence and endpoint switch."""
         t0 = time.perf_counter()
-        self.simulated_down.add(shard_id)
-        self.nodes[shard_id].status = "down"
-        res = self.promote_standby(shard_id, reason="Primary node outage detected")
-        res["total_detection_and_switch_ms"] = round((time.perf_counter() - t0) * 1000, 2)
-        return res
-
-    def failback_primary(self, shard_id: str) -> Dict[str, Any]:
-        """Restore original Primary node after recovery, sync any delta writes, and re-arm GTID Standby."""
-        t0 = time.perf_counter()
-        with self._lock:
-            self.simulated_down.discard(shard_id)
+        with self.tx.gate.access(write=True), self._lock:
             primary = self.nodes[shard_id]
+            if primary.active_node_id != primary.standby_id:
+                raise ValueError("No promoted standby to fail back from")
+            self.simulated_down.discard(shard_id)
             standby_id = primary.standby_id
             if not standby_id:
                 raise ValueError(f"Shard {shard_id} has no standby")
@@ -407,11 +479,11 @@ class ClusterManager:
                 raise RuntimeError(f"Original primary {shard_id} is still unreachable: {err}")
 
             # Catch up original primary from promoted standby via temporary GTID replication
-            # (Ensures zero data loss for writes committed during failover!)
+            # Verify the recorded watermark before moving coordinator traffic.
             sconn = pymysql.connect(
                 host=standby.host, port=standby.port, user=MYSQL_USER, password=MYSQL_PASSWORD, autocommit=True
             )
-            with sconn.cursor() as cur:
+            with closing(sconn), sconn.cursor() as cur:
                 cur.execute(
                     f"CREATE USER IF NOT EXISTS '{REPL_USER}'@'%' IDENTIFIED WITH caching_sha2_password BY '{REPL_PASSWORD}'"
                 )
@@ -420,12 +492,14 @@ class ClusterManager:
                 cur.execute("SHOW MASTER STATUS")
                 mstatus = cur.fetchone()
                 executed_gtid = mstatus[4] if mstatus and len(mstatus) > 4 else ""
-            sconn.close()
 
             pconn = pymysql.connect(
                 host=primary.host, port=primary.port, user=MYSQL_USER, password=MYSQL_PASSWORD, autocommit=True
             )
-            with pconn.cursor() as cur:
+            with closing(pconn), pconn.cursor() as cur:
+                cur.execute("SELECT GTID_SUBSET(@@GLOBAL.gtid_executed, %s)", (executed_gtid,))
+                if cur.fetchone()[0] != 1:
+                    raise RuntimeError("Diverging GTID histories. Reconcile the original primary first.")
                 cur.execute("STOP REPLICA")
                 cur.execute("RESET REPLICA ALL")
                 cur.execute(
@@ -440,14 +514,14 @@ class ClusterManager:
                     """
                 )
                 cur.execute("START REPLICA")
-                if executed_gtid:
-                    cur.execute("SELECT WAIT_FOR_EXECUTED_GTID_SET(%s, 15)", (executed_gtid,))
+                self._wait_gtid(cur, executed_gtid)
                 cur.execute("STOP REPLICA")
                 cur.execute("RESET REPLICA ALL")
                 cur.execute("SET GLOBAL super_read_only = OFF")
                 cur.execute("SET GLOBAL read_only = OFF")
-            pconn.close()
-
+            routes = self._routes()
+            routes["active"][shard_id] = shard_id
+            self.tx.journal.save("routes", routes)
             # Switch traffic back to Primary
             primary.active_host = primary.host
             primary.active_port = primary.port
@@ -456,11 +530,15 @@ class ClusterManager:
             standby.status = "healthy"
 
             # Re-arm Standby -> Primary replication
-            self.setup_gtid_replication()
+            self.on_route_change()
+            status = self.setup_gtid_replication(only=shard_id)
+            pair = status[f"{shard_id}->{standby_id}"]
+            if pair.get("io_running") != "Yes" or pair.get("sql_running") != "Yes":
+                raise RuntimeError(f"Primary restored but standby needs repair: {pair}")
             elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
             ev = self._log_event(
                 "FAILBACK",
-                f"Recovered {shard_id} with zero data loss and re-armed {standby_id} in {elapsed_ms} ms",
+                f"Recovered {shard_id} after GTID catch-up and re-armed {standby_id} in {elapsed_ms} ms",
                 {"shard_id": shard_id, "failback_ms": elapsed_ms},
             )
             return {"status": "restored", "shard_id": shard_id, "failback_ms": elapsed_ms, "event": ev}
@@ -508,7 +586,7 @@ class ClusterManager:
                 return cat
         return None
 
-    def load_routing_maps_from_db(self) -> Dict[str, int]:
+    def load_routing_maps_from_db(self, strict=False) -> Dict[str, int]:
         """Warm in-memory uid->region and aid->category lookup tables from DBMS shards."""
         u_map: Dict[str, str] = {}
         for shard in self.get_owners_for_table("user"):
@@ -517,7 +595,8 @@ class ClusterManager:
                 for r in rows:
                     u_map[str(r["uid"])] = normalize_region(r["region"])
             except Exception:
-                pass
+                if strict:
+                    raise
         a_map: Dict[str, str] = {}
         for shard in self.get_owners_for_table("article"):
             try:
@@ -525,10 +604,11 @@ class ClusterManager:
                 for r in rows:
                     a_map[str(r["aid"])] = str(r["category"]).strip().lower()
             except Exception:
-                pass
+                if strict:
+                    raise
         with self._lock:
-            self.uid_region_map.update(u_map)
-            self.aid_category_map.update(a_map)
+            self.uid_region_map = u_map
+            self.aid_category_map = a_map
         return {"users_indexed": len(self.uid_region_map), "articles_indexed": len(self.aid_category_map)}
 
     # ------------------------------------------------------------------
@@ -550,165 +630,96 @@ class ClusterManager:
             return "aid IN (SELECT aid FROM `article` WHERE category = 'science')", ()
         return "1 = 1", ()
 
-    def migrate_fragment(self, fragment_id: str, source_shard: str, target_shard: str) -> Dict[str, Any]:
-        """Online migration of a logical fragment from source_shard to target_shard with count verification."""
-        t0 = time.perf_counter()
-        with self._lock:
-            frag = self.fragments[fragment_id]
-            if source_shard not in frag.owners:
-                raise ValueError(f"Fragment {fragment_id} is not owned by {source_shard}")
-            if target_shard == source_shard:
-                return {"fragment_id": fragment_id, "rows_migrated": 0, "elapsed_ms": 0.0}
-
+    def _copy_fragment(self, cursors, fragment_id, source, target):
+        """Lock source rows, verify the copied values, then delete just those keys."""
+        start = time.perf_counter()
+        frag = self.fragments[fragment_id]
         table = frag.table
+        src, dst = cursors[source], cursors[target]
         cols = TABLE_COLUMNS[table]
-        col_list = ", ".join(f"`{c}`" for c in cols)
-        placeholders = ", ".join(["%s"] * len(cols))
-        where_sql, params = self._fragment_filter_sql(frag)
-
-        # Ensure schema on target
-        self.execute_on_shard(target_shard, DDL_STATEMENTS[table], fetch=False)
-
-        # Read rows from source in batches and write to target
-        rows = self.execute_on_shard(source_shard, f"SELECT {col_list} FROM `{table}` WHERE {where_sql}", params)
-        insert_sql = f"REPLACE INTO `{table}` ({col_list}) VALUES ({placeholders})"
-        batch_size = 5000
-        migrated = 0
-        for i in range(0, len(rows), batch_size):
-            batch = [tuple(r[c] for c in cols) for r in rows[i : i + batch_size]]
-            self.executemany_on_shard(target_shard, insert_sql, batch)
-            migrated += len(batch)
-
-        # Verify target count
         pk = PRIMARY_KEYS[table]
-        if migrated > 0:
-            if table == "be_read":
-                # Verify by exact migrated primary keys count
-                cnt = self.execute_on_shard(target_shard, f"SELECT COUNT(*) AS c FROM `{table}`")[0]["c"]
-                if cnt < migrated:
-                    raise RuntimeError(f"Migration verification failed on {target_shard}: {cnt} < {migrated}")
+        names = ", ".join(f"`{c}`" for c in cols)
+        where, params = self._fragment_filter_sql(frag)
+        src.execute(f"SELECT {names} FROM `{table}` WHERE {where} FOR UPDATE", params)
+        rows = src.fetchall()
+        marks = ", ".join(["%s"] * len(cols))
+        # A conflicting target row is an error. REPLACE could erase another unique key.
+        for i in range(0, len(rows), 1000):
+            batch = rows[i:i + 1000]
+            keys = tuple(r[pk] for r in batch)
+            predicate = f"`{pk}` IN (" + ",".join(["%s"] * len(keys)) + ")"
+            dst.executemany(f"INSERT INTO `{table}` ({names}) VALUES ({marks})",
+                            [tuple(r[c] for c in cols) for r in batch])
+            dst.execute(f"SELECT {names} FROM `{table}` WHERE {predicate}", keys)
+            if {r[pk]: r for r in dst.fetchall()} != {r[pk]: r for r in batch}:
+                raise RuntimeError(f"Copy verification failed for {fragment_id}")
+            src.execute(f"DELETE FROM `{table}` WHERE {predicate}", keys)
+            if src.rowcount != len(keys):
+                raise RuntimeError(f"Source changed during migration of {fragment_id}")
+        return dict(fragment_id=fragment_id, table=table, source_shard=source, target_shard=target,
+                    rows_migrated=len(rows), elapsed_ms=round((time.perf_counter() - start) * 1000, 2))
 
-        # Atomically update routing catalog
-        with self._lock:
-            new_owners = [target_shard if o == source_shard else o for o in frag.owners]
-            # deduplicate while preserving order
-            frag.owners = list(dict.fromkeys(new_owners))
+    def _rebalance(self, fragments, source, target):
+        # Preserve the co-location rules used by the SQL optimizer. A technology
+        # move must include its derived rows, even after coordinator restart.
+        allowed = {"beread_technology", "article_technology", "popular_weekly", "popular_monthly"}
+        pair = {"beread_technology", "article_technology"}
+        requested = set(fragments)
+        if requested - allowed or (requested & pair and not pair <= requested):
+            raise ValueError("Move both technology fragments together and/or weekly, monthly rankings")
+        if {source, target} != {"dbms2", "dbms3"}:
+            raise ValueError("Only DBMS2 / DBMS3 rebalancing is supported")
+        routes = self._routes()
+        order = sorted(requested, key=lambda f: (f != "beread_technology", f))
+        moves = [f for f in order if routes["owners"][f] != [target]]
+        for fid in moves:
+            if routes["owners"][fid] != [source]:
+                raise ValueError(f"Unexpected owner for {fid}")
+            routes["owners"][fid] = [target]
+        if not moves:
+            return []
+        with self.tx.write([source, target], routes=routes) as cursors:
+            results = [self._copy_fragment(cursors, f, source, target) for f in moves]
+        self._restore_routes(routes)
+        for item in results:
+            self._log_event("DATA_MIGRATION", f"{item['fragment_id']} moved to {target}", item)
+        return results
 
-        # Clean up migrated rows from source shard
-        if table == "be_read":
-            aids = [r["aid"] for r in rows]
-            for i in range(0, len(aids), 2000):
-                chunk = aids[i : i + 2000]
-                ph = ",".join(["%s"] * len(chunk))
-                self.execute_on_shard(source_shard, f"DELETE FROM `be_read` WHERE aid IN ({ph})", tuple(chunk), fetch=False)
-        else:
-            self.execute_on_shard(source_shard, f"DELETE FROM `{table}` WHERE {where_sql}", params, fetch=False)
+    def migrate_fragment(self, fragment_id, source_shard, target_shard):
+        with self.tx.gate.access(write=True):
+            results = self._rebalance([fragment_id], source_shard, target_shard)
+            return results[0] if results else dict(fragment_id=fragment_id, rows_migrated=0, elapsed_ms=0.0)
 
-        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-        self._log_event(
-            "DATA_MIGRATION",
-            f"Migrated fragment {fragment_id} ({migrated} rows) from {source_shard} -> {target_shard} in {elapsed_ms} ms",
-            {"fragment_id": fragment_id, "source": source_shard, "target": target_shard, "rows": migrated, "elapsed_ms": elapsed_ms},
-        )
-        return {
-            "fragment_id": fragment_id,
-            "table": table,
-            "source_shard": source_shard,
-            "target_shard": target_shard,
-            "rows_migrated": migrated,
-            "elapsed_ms": elapsed_ms,
-        }
+    def expand_cluster_add_node(self, new_node_id="dbms3", fragments_to_move=None):
+        with self.tx.gate.access(write=True):
+            t0 = time.perf_counter()
+            if new_node_id != "dbms3":
+                raise ValueError("DBMS3 is the configured expansion node")
+            for ddl in DDL_STATEMENTS.values():
+                self.execute_on_shard(new_node_id, ddl, fetch=False)
+            requested = fragments_to_move or [
+                "beread_technology", "article_technology", "popular_weekly", "popular_monthly"
+            ]
+            results = self._rebalance(requested, "dbms2", new_node_id)
+            return self._scale_result("expanded", results, t0)
 
-    def expand_cluster_add_node(
-        self,
-        new_node_id: str = "dbms3",
-        fragments_to_move: Optional[List[str]] = None,
-    ) -> Dict[str, Any]:
-        """Dynamically join an expansion DBMS node into the active cluster and rebalance fragments to it."""
-        t0 = time.perf_counter()
-        if new_node_id not in self.nodes:
-            raise ValueError(f"Unknown node {new_node_id}")
-        ok, _, err = self.ping_physical(new_node_id)
-        if not ok:
-            raise RuntimeError(f"Expansion node {new_node_id} is unreachable: {err}")
+    def drop_cluster_node(self, node_id="dbms3", target_shard="dbms2"):
+        with self.tx.gate.access(write=True):
+            t0 = time.perf_counter()
+            if (node_id, target_shard) != ("dbms3", "dbms2"):
+                raise ValueError("Drain DBMS3 to DBMS2")
+            owned = [fid for fid, f in self.fragments.items() if node_id in f.owners]
+            results = self._rebalance(owned, node_id, target_shard)
+            return self._scale_result("dropped", results, t0)
 
-        # Ensure schema exists on new node
-        for ddl in DDL_STATEMENTS.values():
-            self.execute_on_shard(new_node_id, ddl, fetch=False)
-
-        self.nodes[new_node_id].status = "healthy"
-        self.nodes[new_node_id].role = "primary"
-
-        # Default rebalance: offload technology articles/be_read + weekly/monthly rankings from dbms2 to dbms3
-        target_frags = fragments_to_move or [
-            "beread_technology",
-            "article_technology",
-            "popular_weekly",
-            "popular_monthly",
-        ]
-        migrations = []
-        total_rows = 0
-        for fid in target_frags:
-            frag = self.fragments[fid]
-            if new_node_id in frag.owners:
-                continue
-            src = frag.owners[-1]
-            res = self.migrate_fragment(fid, src, new_node_id)
-            migrations.append(res)
-            total_rows += res["rows_migrated"]
-
-        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-        ev = self._log_event(
-            "SCALE_OUT",
-            f"Joined {new_node_id} into cluster and migrated {total_rows} rows across {len(migrations)} fragments in {elapsed_ms} ms",
-            {"node_id": new_node_id, "total_rows": total_rows, "elapsed_ms": elapsed_ms},
-        )
-        return {
-            "status": "expanded",
-            "node_id": new_node_id,
-            "migrations": migrations,
-            "total_rows_migrated": total_rows,
-            "elapsed_ms": elapsed_ms,
-            "event": ev,
-        }
-
-    def drop_cluster_node(self, node_id: str = "dbms3", target_shard: str = "dbms2") -> Dict[str, Any]:
-        """Gracefully drop a DBMS node at will by draining all its fragments to target_shard first."""
-        t0 = time.perf_counter()
-        if node_id not in self.nodes:
-            raise ValueError(f"Unknown node {node_id}")
-        if node_id == target_shard:
-            raise ValueError("Target shard cannot be the same as dropped node")
-
-        # Migrate article BEFORE be_read? Actually migrate be_read first while article is still on node_id if subquery needed!
-        owned = [f for f in self.fragments.values() if node_id in f.owners]
-        # Order be_read before article so subquery on article works during migration
-        owned.sort(key=lambda f: 0 if f.table == "be_read" else 1)
-
-        migrations = []
-        total_rows = 0
-        for frag in owned:
-            res = self.migrate_fragment(frag.fragment_id, node_id, target_shard)
-            migrations.append(res)
-            total_rows += res["rows_migrated"]
-
-        self.nodes[node_id].status = "dropped"
-        self.nodes[node_id].role = "expansion"
-        elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
-        ev = self._log_event(
-            "SCALE_IN",
-            f"Drained {total_rows} rows from {node_id} -> {target_shard} and dropped {node_id} in {elapsed_ms} ms",
-            {"node_id": node_id, "target_shard": target_shard, "total_rows": total_rows, "elapsed_ms": elapsed_ms},
-        )
-        return {
-            "status": "dropped",
-            "node_id": node_id,
-            "target_shard": target_shard,
-            "migrations": migrations,
-            "total_rows_migrated": total_rows,
-            "elapsed_ms": elapsed_ms,
-            "event": ev,
-        }
+    def _scale_result(self, status, migrations, start):
+        total = sum(r["rows_migrated"] for r in migrations)
+        ms = round((time.perf_counter() - start) * 1000, 2)
+        event = self._log_event("SCALE_OUT" if status == "expanded" else "SCALE_IN",
+                                f"DBMS3 {status}, {total} rows in {ms} ms",
+                                {"node_id": "dbms3", "total_rows": total, "elapsed_ms": ms})
+        return dict(status=status, node_id="dbms3", migrations=migrations,
+                    total_rows_migrated=total, elapsed_ms=ms, event=event)
 
     def get_topology_snapshot(self) -> Dict[str, Any]:
         with self._lock:
@@ -740,5 +751,6 @@ class ClusterManager:
                     for fid, f in self.fragments.items()
                 },
                 "auto_failover_enabled": self.auto_failover_enabled,
+                "recovery_required": self.tx.gate.blocked,
                 "recent_events": list(self.events[:25]),
             }
