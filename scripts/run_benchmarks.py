@@ -103,6 +103,8 @@ def run_all_benchmarks() -> Dict[str, Any]:
             json={"limit_articles": 100, "include_videos": True, "max_workers": w},
             timeout=180,
         ).json()
+        if hr.get("errors") or not hr.get("files_uploaded"):
+            raise RuntimeError(f"Incomplete media sample: {hr}")
         hdfs_scaling.append({"workers": w, **hr})
         print(f"  HDFS upload (100 arts, workers={w:2d}): {hr['elapsed_sec']}s, {hr['throughput_mb_s']} MB/s, {hr['files_per_sec']} files/s")
 
@@ -239,6 +241,12 @@ def run_all_benchmarks() -> Dict[str, Any]:
             f"| Cached={c_res['median_ms']:5.2f}ms ({speedup_cache:6.1f}x)"
         )
     results["ablation"] = ablation_results
+    # The full-pull ablation is a stress control. Compare two pushed plans separately.
+    if __package__:
+        from .compare_q4 import compare
+    else:
+        from compare_q4 import compare
+    results["q4_pushed_plans"] = compare(BASE)
 
     # ------------------------------------------------------------------
     # Exp 4: Top-5 Popular Articles + HDFS End-to-End (Cold vs Cached)
@@ -311,13 +319,15 @@ def run_all_benchmarks() -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Exp 6: High Availability (Cross-Host Hot-Standby Failover/Failback) & Elastic Scaling
     # ------------------------------------------------------------------
-    print("\n[Exp 6] HA Failover/Failback & Dynamic Expansion/Dropping...")
+    print("\n[Exp 6] Simulated promotion/Failback & Dynamic Expansion/Dropping...")
     ha_trials = []
     for shard in ("dbms1", "dbms2"):
         fo_times, fb_times = [], []
         for _ in range(3):
             r_fo = requests.post(f"{BASE}/api/cluster/failover/{shard}", params={"simulate_outage": True}, timeout=30).json()
-            fo_times.append(r_fo["failover_ms"])
+            if r_fo.get("mode") != "simulation":
+                raise RuntimeError(f"Expected a simulated promotion: {r_fo}")
+            fo_times.append(r_fo["promotion_ms"])
             # Verify query still works during outage
             post_query("SELECT COUNT(*) AS c FROM user", cache=False)
             r_fb = requests.post(f"{BASE}/api/cluster/failback/{shard}", timeout=60).json()
@@ -325,12 +335,13 @@ def run_all_benchmarks() -> Dict[str, Any]:
             time.sleep(0.5)
         ha_trials.append({
             "shard": shard,
+            "mode": "simulation", "includes_detection": False,
             "failover_median_ms": round(statistics.median(fo_times), 2),
             "failover_runs_ms": fo_times,
             "failback_median_ms": round(statistics.median(fb_times), 2),
             "failback_runs_ms": fb_times,
         })
-        print(f"  HA {shard}: failover={statistics.median(fo_times):.2f}ms, failback={statistics.median(fb_times):.2f}ms")
+        print(f"  HA {shard}: simulated promotion={statistics.median(fo_times):.2f}ms, failback={statistics.median(fb_times):.2f}ms")
 
     # Scale-out & Scale-in trials (n=3)
     exp_runs, drop_runs = [], []
@@ -525,13 +536,13 @@ def generate_figures(res: Dict[str, Any]) -> None:
     fb_ms = [f["failback_median_ms"] for f in fo_list]
     x = np.arange(2)
     w = 0.34
-    b1 = ax1.bar(x - w / 2, fo_ms, w, label="Standby Failover Promotion", color="#ef4444")
-    b2 = ax1.bar(x + w / 2, fb_ms, w, label="Zero-Loss GTID Failback", color="#10b981")
+    b1 = ax1.bar(x - w / 2, fo_ms, w, label="Simulated promotion", color="#ef4444")
+    b2 = ax1.bar(x + w / 2, fb_ms, w, label="GTID failback", color="#10b981")
     ax1.set_yscale("log")
     ax1.set_xticks(x)
     ax1.set_xticklabels(sh_labels)
     ax1.set_ylabel("Duration (ms, log scale)")
-    ax1.set_title("(a) Cross-Host Hot Standby Failover & Failback")
+    ax1.set_title("(a) Simulated promotion and GTID failback")
     ax1.legend(fontsize=8.5)
     for bar in list(b1) + list(b2):
         h = bar.get_height()
@@ -549,7 +560,7 @@ def generate_figures(res: Dict[str, Any]) -> None:
     b4 = ax2.bar(x2 + w / 2, drop_f_ms, w, label="Scale-In (DBMS3 -> DBMS2)", color="#f59e0b")
     ax2.set_xticks(x2)
     ax2.set_xticklabels(frags, fontsize=8)
-    ax2.set_ylabel("Online Migration Time (ms)")
+    ax2.set_ylabel("Migration Time (ms)")
     ax2.set_title(f"(b) Live Fragment Migration ({sc['expand_rows']:,} Total Rows)")
     ax2.legend(fontsize=8)
     for bar in list(b3) + list(b4):

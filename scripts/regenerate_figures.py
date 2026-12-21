@@ -288,14 +288,14 @@ def generate_figures(res: Dict[str, Any]) -> None:
     fb_ms = [f["failback_median_ms"] for f in fo_list]
     x = np.arange(2)
     w = 0.34
-    b1 = ax1.bar(x - w / 2, fo_ms, w, label="Standby Failover Promotion", color="#ef4444", edgecolor="#991b1b", linewidth=0.9, zorder=3)
-    b2 = ax1.bar(x + w / 2, fb_ms, w, label="Zero-Loss GTID Failback (RPO=0)", color="#10b981", edgecolor="#065f46", linewidth=0.9, zorder=3)
+    b1 = ax1.bar(x - w / 2, fo_ms, w, label="Simulated promotion", color="#ef4444", edgecolor="#991b1b", linewidth=0.9, zorder=3)
+    b2 = ax1.bar(x + w / 2, fb_ms, w, label="GTID failback", color="#10b981", edgecolor="#065f46", linewidth=0.9, zorder=3)
     ax1.set_yscale("log")
     ax1.set_ylim(5, 11000)
     ax1.set_xticks(x)
     ax1.set_xticklabels(sh_labels)
     ax1.set_ylabel("Duration (ms, log scale)")
-    ax1.set_title("(a) Cross-Host Hot Standby Failover & Failback", pad=10)
+    ax1.set_title("(a) Simulated promotion and GTID failback", pad=10)
     ax1.legend(frameon=True, facecolor="white", framealpha=0.95, fontsize=8.3, loc="upper left")
     for bar in list(b1) + list(b2):
         h = bar.get_height()
@@ -316,7 +316,7 @@ def generate_figures(res: Dict[str, Any]) -> None:
     b4 = ax2.bar(x2 + w / 2, drop_f_ms, w, label=f"Scale-In (DBMS3->DBMS2, {sc['drop_median_ms']:.0f}ms total)", color="#f59e0b", edgecolor="#b45309", linewidth=0.9, zorder=3)
     ax2.set_xticks(x2)
     ax2.set_xticklabels(frags, fontsize=8.0)
-    ax2.set_ylabel("Online Migration Time (ms)")
+    ax2.set_ylabel("Migration Time (ms)")
     ax2.set_ylim(0, 565)
     ax2.set_title(f"(b) Live Fragment Migration ({sc['expand_rows']:,} Total Rows)", pad=10)
     ax2.legend(frameon=True, facecolor="white", framealpha=0.95, fontsize=8.0, loc="upper right")
@@ -426,7 +426,7 @@ def generate_figures(res: Dict[str, Any]) -> None:
 
     # Row 3: HDFS NN + DN1 (y=0.42..1.52)
     draw_box(0.45, 0.42, 4.90, 1.10, "Hadoop HDFS 3.3.6 — NameNode (:29870) + DataNode 1 (:29864)",
-             "WebHDFS Datapath Separation · Replication Factor = 2 · 3,376 Blocks\n16 GB Unstructured Text (.txt), JPEG Images & H.264/AAC Video (.flv)",
+             "WebHDFS Datapath Separation · Replication Factor = 2\nArticle text (.txt), JPEG Images & H.264/AAC Video (.flv)",
              fc="#ccfbf1", ec="#0d9488", tc="#134e4a", title_size=8.2, body_size=7.3)
 
     # Subtle internal vertical arrows in DC1: Coordinator -> DBMS1 and Coordinator -> HDFS
@@ -446,12 +446,12 @@ def generate_figures(res: Dict[str, Any]) -> None:
 
     # Row 2: DBMS3 Elastic Expansion Node (y=1.96..3.12)
     draw_box(7.25, 1.96, 4.90, 1.16, "DBMS3 Elastic Expansion Node (:23305)",
-             "Dynamic Scale-Out (+DBMS3: Online Migration of 4 Fragments / 11,022 Rows in 683 ms)\nGraceful Node Drop (-DBMS3: Zero-Loss Drain Back to DBMS2 in 742 ms)",
+             "Dynamic Scale-Out (+DBMS3: Migration of 4 Fragments / 11,022 Rows in 683 ms)\nGraceful Node Drop (-DBMS3: Drain Back to DBMS2 in 742 ms)",
              fc="#fce7f3", ec="#db2777", tc="#831843", title_size=8.5, body_size=7.3)
 
     # Row 3: HDFS DN2 (y=0.42..1.52)
     draw_box(7.25, 0.42, 4.90, 1.10, "Hadoop HDFS 3.3.6 — DataNode 2 (:29865)",
-             "Cross-Host Block Replica 2 (3,376 Replicated Blocks · 3.59 GB Stored)\nHost-Networked Direct WebHDFS 307 Redirect Streaming",
+             "Cross-host replica · verify file coverage against article.dat\nHost-Networked Direct WebHDFS 307 Redirect Streaming",
              fc="#ccfbf1", ec="#0d9488", tc="#134e4a", title_size=8.3, body_size=7.3)
 
     # --- Clean, Spacious Inter-DC Links inside x = 5.55 .. 7.05 ---

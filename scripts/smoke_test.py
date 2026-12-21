@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
+import os
 import time
 import requests
 
-BASE = "http://172.31.32.2:28080"
+BASE = os.getenv("DDB_URL", "http://localhost:28080")
 
 
 def q(sql: str, **kw):
@@ -35,7 +36,7 @@ def main() -> None:
     assert (
         m["dbms_nodes"]["dbms2"]["tables"]["user_read"]["rows"] == m["dbms_nodes"]["dbms2_standby"]["tables"]["user_read"]["rows"]
     ), "DBMS2 Standby row count mismatch!"
-    print("  [PASS] Both cross-host GTID Hot Standbys match Primaries 100%!")
+    print("  [PASS] Both standby Read counts matched in this snapshot.")
 
     print("\n=== 2. Distributed SQL Queries ===")
     tests = [
@@ -56,6 +57,12 @@ def main() -> None:
         print(f"  [OK] {label:38s} | {p['strategy']:34s} | shards={p['target_shards']} | rows={res['row_count']} | {tm['total_ms']} ms")
         if "COUNT" in sql or "GROUP BY" in sql:
             print(f"       -> {res['rows']}")
+
+    grouped = q("SELECT r.agreeOrNot AS flag, COUNT(*) AS n FROM user u JOIN user_read r ON u.uid=r.uid GROUP BY r.agreeOrNot")
+    count = q("SELECT COUNT(*) AS n FROM user u JOIN user_read r ON u.uid=r.uid")
+    assert count["rows"] == [{"n": 1000000}]
+    assert sum(row["n"] for row in grouped["rows"]) == 1000000
+    assert len({row["flag"] for row in grouped["rows"]}) == grouped["row_count"]
 
     print("\n=== 3. Distributed DML (Dual-Replica INSERT / UPDATE / Cross-Shard Migration / DELETE) ===")
     r_ins = q("INSERT INTO article (timestamp, id, aid, title, category, abstract, articleTags, authors, language, text, image, video) VALUES (1700000000000, 'a99991', '99991', 'Test Science', 'science', 'abs', 'tags1', 'auth1', 'en', 't.txt', 'i.jpg,', '')")
@@ -83,15 +90,16 @@ def main() -> None:
         a0 = r["articles"][0]
         img_url = a0["media"]["images"][0]["url"]
         mr = requests.get(f"{BASE}{img_url}", timeout=15)
+        assert mr.headers.get("X-Storage-Source") == "hdfs" and a0["media"]["storage_source"] == "hdfs"
         assert mr.status_code == 200 and len(mr.content) > 100
         print(
             f"  [OK] Top-5 {gran:7s}: shard={r['popular_rank_shard']} | #1 aid={a0['aid']} reads={a0['stats']['readNum']} "
             f"| media_src={a0['media']['storage_source']} | img_bytes={len(mr.content)} | timing={r['timing_ms']}"
         )
 
-    print("\n=== 5. Cross-Host Hot-Standby Failover + Zero-Data-Loss Write + Failback ===")
+    print("\n=== 5. Simulated promotion, probe write and GTID failback ===")
     r_fo = requests.post(f"{BASE}/api/cluster/failover/dbms1", params={"simulate_outage": True}, timeout=30).json()
-    print(f"  [OK] Failover DBMS1 -> {r_fo['active_node']} in {r_fo['failover_ms']} ms")
+    print(f"  [OK] Simulated promotion DBMS1 -> {r_fo['active_node']} in {r_fo['promotion_ms']} ms")
     # Perform a read & write while DBMS1 is down (goes to promoted dbms1_standby on qjh002!)
     r_w = q("INSERT INTO user (timestamp, id, uid, name, gender, email, phone, dept, grade, language, region, role, preferTags, obtainedCredits) VALUES (1700000000001, 'u99992', '99992', 'failover_u', 'female', 'f@f', '456', 'dept2', 'grade2', 'zh', 'Beijing', 'role1', 'tags2', 88)")
     assert r_w["rows_inserted"] == 1
@@ -100,11 +108,11 @@ def main() -> None:
     print(f"  [OK] Read & Write succeeded during DBMS1 outage via Standby on qjh002!")
     r_fb = requests.post(f"{BASE}/api/cluster/failback/dbms1", timeout=60).json()
     print(f"  [OK] Failback DBMS1 completed in {r_fb['failback_ms']} ms")
-    # Verify failover write survived failback (zero data loss!)
+    # Verify failover write survived failback
     r_verify = q("SELECT uid, name, region FROM user WHERE uid = '99992'")
     assert r_verify["row_count"] == 1
     q("DELETE FROM user WHERE uid = '99992'")
-    print("  [PASS] Verified ZERO data loss after Failback!")
+    print("  [PASS] One probe write survived failback.")
 
     print("\n=== 6. Dynamic Scale-Out (Join DBMS3) & Scale-In (Drop DBMS3) ===")
     r_exp = requests.post(f"{BASE}/api/cluster/expand", json={"node_id": "dbms3"}, timeout=120).json()
@@ -119,7 +127,7 @@ def main() -> None:
     assert r_cnt2["rows"][0]["cnt"] == 10000
     print(f"  [PASS] Restored 2-node state verified: article COUNT={r_cnt2['rows'][0]['cnt']}")
 
-    print("\nALL END-TO-END SMOKE TESTS PASSED 100%!")
+    print("\nSmoke checks passed.")
 
 
 if __name__ == "__main__":
