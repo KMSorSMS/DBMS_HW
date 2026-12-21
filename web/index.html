@@ -303,7 +303,7 @@
             <select id="pop-bucket" onchange="loadTop5()"></select>
             <label class="toggle-label"><input type="checkbox" id="pop-cache" checked /> Cache</label>
             <button class="btn" onclick="loadTop5()">Load Top-5</button>
-            <button class="btn warn" onclick="loadVideoArticles()">&#127909; Featured HDFS Videos</button>
+            <button class="btn warn" onclick="loadVideoArticles()">&#127909; Featured Videos</button>
           </div>
         </div>
         <div id="pop-meta" class="row" style="margin-top:12px;"></div>
@@ -318,7 +318,7 @@
           <h2>Cross-Host Hot Standby Fault Tolerance (MySQL GTID)</h2>
           <p class="sub">
             DBMS1 (qjh000) replicates continuously to DBMS1-Standby (qjh002), and DBMS2 (qjh002) replicates to DBMS2-Standby (qjh000).
-            Trigger a primary failure below to observe instant promotion &amp; zero-downtime routing, then failback with zero data loss.
+            Simulation leaves MySQL running and measures promotion only. Automatic detection requires two missed probes. Asynchronous replication can lose recent writes.
           </p>
           <div class="row" style="margin-bottom:10px;">
             <button class="btn danger" onclick="haAction('/api/cluster/failover/dbms1?simulate_outage=true', 'Failover DBMS1 -> qjh002 Standby')">Simulate DBMS1 Outage (Failover)</button>
@@ -334,7 +334,7 @@
           <h2>Dynamic DBMS Expansion, Dropping &amp; Data Migration</h2>
           <p class="sub">
             Dynamically join DBMS3 (qjh002:23305) into the cluster and migrate <code>article_technology</code>, <code>beread_technology</code>,
-            <code>popular_weekly</code>, and <code>popular_monthly</code> online; or gracefully drain &amp; drop DBMS3 at will.
+            <code>popular_weekly</code>, and <code>popular_monthly</code> in one transaction. Queries and writes wait during migration.
           </p>
           <div class="row" style="margin-bottom:10px;">
             <button class="btn" onclick="postJson('/api/cluster/expand', {node_id:'dbms3'}, 'Joining DBMS3 & Migrating Fragments')">+ Expand Cluster (Join DBMS3)</button>
@@ -407,7 +407,7 @@
 
         const hd = data.hdfs;
         document.getElementById('kpi-hdfs').textContent = hd.online ? `${hd.live_datanodes.length} Live DNs` : 'Offline';
-        document.getElementById('kpi-hdfs-sub').textContent = `Files: ${hd.files_total} · Blocks: ${hd.blocks_total} · Used: ${hd.used_mb} MB / ${hd.capacity_gb} GB`;
+        document.getElementById('kpi-hdfs-sub').textContent = `Entries: ${hd.files_total ?? "unknown"} · Blocks: ${hd.blocks_total} · Physical: ${hd.used_mb} MiB / ${hd.capacity_gb} GiB`;
 
         const cd = data.coordinator;
         document.getElementById('kpi-lat').textContent = `${cd.latency_ms.p50} ms`;
@@ -568,7 +568,7 @@
       document.getElementById('pop-meta').innerHTML = `
         <span class="badge info">Popular-Rank Shard: ${data.popular_rank_shard}</span>
         <span class="badge purple">Article &bowtie; Be-Read Shards: ${(data.join_shards || []).join(', ')}</span>
-        <span class="badge ${data.cache_hit ? 'ok' : ''}">${data.cache_hit ? 'REDIS HIT' : 'LIVE DB + HDFS'}</span>
+        <span class="badge ${data.cache_hit ? 'ok' : ''}">${data.cache_hit ? 'REDIS HIT' : 'LIVE QUERY'}</span>
         <span class="badge warn">Total: ${tm.total_ms} ms (DB Join ${tm.db_join_ms} ms · HDFS ${tm.hdfs_fetch_ms} ms)</span>
       `;
       document.getElementById('pop-articles').innerHTML = (data.articles || []).map(a => `
@@ -580,8 +580,8 @@
               <span class="badge info" style="margin-left:6px;">aid=${a.aid}</span>
               <span class="badge" style="margin-left:4px;">${a.category}</span>
               <span class="badge" style="margin-left:4px;">shard: ${a.source_shard}</span>
-              <span class="badge ok" style="margin-left:4px;">media: ${a.media.storage_source}</span>
-              ${a.media.video ? `<span class="badge warn" style="margin-left:4px;">&#127909; HDFS Video</span>` : ''}
+              <span class="badge ${a.media.storage_source === 'hdfs' ? 'ok' : 'warn'}" style="margin-left:4px;">text: ${a.media.storage_source}</span>
+              ${a.media.video ? `<span class="badge warn" style="margin-left:4px;">&#127909; Video</span>` : ''}
             </div>
             <div class="row">
               <span class="badge ok">Reads: ${a.stats.readNum}</span>
@@ -598,7 +598,7 @@
           ${a.media.video ? `
             <div style="margin-top:12px; background:#020617; border:1px solid #334155; border-radius:10px; padding:12px;">
               <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-                <span class="badge warn">&#127909; Live HDFS Video Player: ${a.media.video.filename} (Lossless H.264/AAC Stream)</span>
+                <span class="badge warn">&#127909; Video Player: ${a.media.video.filename} (Lossless H.264/AAC Stream)</span>
                 <a class="btn secondary" style="padding:4px 10px; font-size:12px;" href="${a.media.video.raw_url || a.media.video.url}" target="_blank">Download Raw .flv</a>
               </div>
               <video controls preload="metadata" style="width:100%; max-width:560px; border-radius:8px; background:#000; display:block;">
