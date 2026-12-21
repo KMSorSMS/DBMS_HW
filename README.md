@@ -4,6 +4,10 @@
 
 A containerized, cross-host Distributed Database Management System deployed across two physical Linux servers (`qjh000` / `172.31.32.2` and `qjh002` / `172.31.35.36`) with MySQL 8.0 sharding & GTID hot-standby replication, Redis 7 look-aside caching with $O(1)$ table-version invalidation, cross-host Hadoop HDFS 3.3.6 multimedia storage (replication factor 2), a `sqlglot`-powered distributed SQL optimizer, live monitoring Web Console, and interactive CLI.
 
+## Demo readiness
+
+Read [the deployment checklist](DEMO_CHECKS.md) before upgrading or presenting. The revised report separates original measurements from the new transaction and query paths. The recordings, decks and presenter handoffs are historical. The original simulation timed promotion alone. The original Q4 ratio uses full-table transfers. Run the manifest audit before claiming complete HDFS storage.
+
 ## Defense Materials, Report & Demo Videos
 
 | Deliverable | English Version | Chinese Version |
@@ -12,7 +16,7 @@ A containerized, cross-host Distributed Database Management System deployed acro
 | **Presenter Handoff & Q&A Guide (PDF)** (24 pages, slide thumbnails + 20 Q&As) | [`DEFENSE_PRESENTER_GUIDE_EN.pdf`](./DEFENSE_PRESENTER_GUIDE_EN.pdf) | [`DEFENSE_PRESENTER_GUIDE_ZH.pdf`](./DEFENSE_PRESENTER_GUIDE_ZH.pdf) |
 | **Presenter Handoff Guide (Markdown)** | [`DEFENSE_PRESENTER_GUIDE_EN.md`](./DEFENSE_PRESENTER_GUIDE_EN.md) | [`DEFENSE_PRESENTER_GUIDE_ZH.md`](./DEFENSE_PRESENTER_GUIDE_ZH.md) |
 | **1080p End-to-End Live Demo Video** (2m 27s) | [`demo_walkthrough_en.mp4`](./demo_walkthrough_en.mp4) | [`demo_walkthrough.mp4`](./demo_walkthrough.mp4) |
-| **Academic Report & System Manual (19 pages)** | [`report/report_and_manual.pdf`](./report/report_and_manual.pdf) | — |
+| **Academic Report & System Manual (18 pages)** | [`report/report_and_manual.pdf`](./report/report_and_manual.pdf) | — |
 
 ## Architecture Overview
 
@@ -39,15 +43,15 @@ A containerized, cross-host Distributed Database Management System deployed acro
    ```bash
    python3 cli/ddb_cli.py --url http://172.31.32.2:28080
    ```
-3. **End-to-End Verification Suite**:
+3. **End-to-End Verification Suite on a disposable cluster**:
    ```bash
    python3 scripts/smoke_test.py
    ```
-4. **Reproduce Benchmarks & Report Figures**:
+4. **Reproduce Benchmarks & Report Figures** (reloads data and changes routing on the test cluster):
    ```bash
-   docker exec -e BENCH_OUT_DIR=/tmp/report ddb-coordinator python3 /app/run_benchmarks.py
+   docker exec -e BENCH_OUT_DIR=/tmp/report ddb-coordinator python3 -m scripts.run_benchmarks
    ```
-5. **Recompile Report & System Manual PDF** (after filling in student names/IDs in `report/report_and_manual.tex`):
+5. **Recompile Report & System Manual PDF**:
    ```bash
    cd report && tectonic report_and_manual.tex
    ```
