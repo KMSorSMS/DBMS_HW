@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r /a
 
 COPY coordinator /app/coordinator
 COPY web /app/web
+COPY scripts /app/scripts
 
 EXPOSE 28080
 
