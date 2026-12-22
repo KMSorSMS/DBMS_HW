@@ -350,7 +350,7 @@ class DistributedQueryEngine:
             raise ValueError("SELECT query must specify at least one table")
 
         # Cache check
-        cache_sig = f"v2|c={int(enable_colocated)}|{raw_sql}|p={int(enable_pruning)}|d={int(enable_pushdown)}"
+        cache_sig = f"v3|c={int(enable_colocated)}|{raw_sql}|p={int(enable_pruning)}|d={int(enable_pushdown)}"
         if enable_cache:
             cached = self.cache.get("sql", cache_sig, table_names)
             if cached is not None:
@@ -386,6 +386,31 @@ class DistributedQueryEngine:
     def _has_aggregates(self, ast: exp.Select) -> bool:
         return bool(list(ast.find_all(exp.AggFunc))) or ast.args.get("group") is not None
 
+    @staticmethod
+    def _scatter_sql(ast: exp.Select) -> str:
+        # OFFSET and DISTINCT apply to the union. Fetch all candidates in
+        # those cases, retaining the local top-k fast path for simple LIMIT.
+        local = ast.copy()
+        if local.args.get("offset") or local.args.get("distinct"):
+            local.set("limit", None)
+            local.set("offset", None)
+        return local.sql(dialect="mysql")
+
+    @staticmethod
+    def _global_page(rows: List[Dict[str, Any]], ast: exp.Select) -> List[Dict[str, Any]]:
+        if ast.args.get("distinct"):
+            seen = set()
+            unique = []
+            for row in rows:
+                key = tuple(row.values())
+                if key not in seen:
+                    unique.append(row)
+                    seen.add(key)
+            rows = unique
+        skip = int(ast.args["offset"].expression.this) if ast.args.get("offset") else 0
+        take = int(ast.args["limit"].expression.this) if ast.args.get("limit") else None
+        return rows[skip:skip + take if take is not None else None]
+
     def _exec_single_table_select(
         self,
         ast: exp.Select,
@@ -407,9 +432,28 @@ class DistributedQueryEngine:
             if lit.is_string and lit.this.lower().replace(" ", "") == "hongkong":
                 lit.set("this", "Hong Kong")
 
+        is_agg = self._has_aggregates(ast_copy)
+        count_label = None
+        if is_agg and not enable_pushdown:
+            # The baseline pulls whole rows. COUNT(*) is well-defined after
+            # replica removal and filtering, even when no rows match.
+            field = ast_copy.expressions[0]
+            fn = field.unalias()
+            if (len(ast_copy.expressions) != 1 or not isinstance(fn, exp.Count)
+                    or not isinstance(fn.this, exp.Star) or fn.expressions
+                    or any(ast_copy.args.get(k) for k in ("group", "having", "qualify"))):
+                raise ValueError("Only plain COUNT(*) is supported for aggregates without pushdown")
+            count_label = field.alias or fn.sql(dialect="mysql")
+
+        # With predicate pruning off, still choose one copy of each fragment
+        # before projections can hide the replica key or aggregates can sum it.
+        cover = enable_pushdown and table in ("article", "be_read")
         target_shards, pruned_shards, replica_dedup = self._select_shards_for_table(
-            table, eq_preds, enable_pruning=enable_pruning
+            table, eq_preds if enable_pruning else {}, enable_pruning=enable_pruning or cover
         )
+        if not target_shards and is_agg:
+            # Let the normal aggregate path supply COUNT=0, SUM=NULL, etc.
+            target_shards, pruned_shards, replica_dedup = self._select_shards_for_table(table, {})
         plan_ms = round((time.perf_counter() - t_plan) * 1000, 3)
 
         if not target_shards:
@@ -429,14 +473,6 @@ class DistributedQueryEngine:
                 "timing_ms": {"parse_ms": parse_ms, "plan_ms": plan_ms, "db_ms": 0.0, "merge_ms": 0.0, "total_ms": round((time.perf_counter() - t_start) * 1000, 3)},
             }
 
-        is_agg = self._has_aggregates(ast_copy)
-        # Distributed aggregates cannot sum across overlapping replicated shards.
-        if is_agg and enable_pushdown and not enable_pruning:
-            target_shards, pruned_shards, replica_dedup = self._select_shards_for_table(
-                table, {}, enable_pruning=True
-            )
-        limit_node = ast_copy.args.get("limit")
-        limit_val = int(limit_node.expression.this) if limit_node and isinstance(limit_node.expression, exp.Literal) else None
         order_node = ast_copy.args.get("order")
 
         # Case 1: Single shard -> push exact SQL directly!
@@ -485,8 +521,7 @@ class DistributedQueryEngine:
         pushed_sql_map: Dict[str, str] = {}
         t_db = time.perf_counter()
         if enable_pushdown:
-            # Make sure PK is selected if we might need dedup (when table has replicas and multiple shards queried)
-            shard_sql = ast_copy.sql(dialect="mysql")
+            shard_sql = self._scatter_sql(ast_copy)
             for s in target_shards:
                 pushed_sql_map[s] = shard_sql
             strategy = "SCATTER_GATHER_PUSHDOWN"
@@ -506,7 +541,7 @@ class DistributedQueryEngine:
         merged: List[Dict[str, Any]] = []
         pk = PRIMARY_KEYS.get(table)
         seen_pks: Set[Any] = set()
-        needs_dedup = table in ("article", "be_read") and len(target_shards) > 1
+        needs_dedup = not enable_pushdown and table in ("article", "be_read") and len(target_shards) > 1
 
         for s in target_shards:
             for r in shard_results[s]:
@@ -519,16 +554,15 @@ class DistributedQueryEngine:
         if not enable_pushdown and where_expr is not None:
             merged = [r for r in merged if _eval_predicate_row(where_expr.this, r)]
 
-        # Apply ORDER BY if present
-        if order_node is not None and merged:
-            merged = self._sort_rows(merged, order_node)
+        if count_label is not None:
+            merged = [{count_label: len(merged)}]
+        else:
+            if order_node is not None and merged:
+                merged = self._sort_rows(merged, order_node, ast_copy, projected=enable_pushdown)
+            if not enable_pushdown and merged:
+                merged = self._project_rows(merged, ast_copy)
 
-        # Apply projection if not pushed down
-        if not enable_pushdown and merged:
-            merged = self._project_rows(merged, ast_copy)
-
-        if limit_val is not None:
-            merged = merged[:limit_val]
+        merged = self._global_page(merged, ast_copy)
 
         merge_ms = round((time.perf_counter() - t_merge) * 1000, 3)
         cols = list(merged[0].keys()) if merged else []
@@ -742,8 +776,6 @@ class DistributedQueryEngine:
         for t, _ in tables_info:
             alias_to_table[t.lower()] = t
 
-        limit_node = ast_copy.args.get("limit")
-        limit_val = int(limit_node.expression.this) if limit_node and isinstance(limit_node.expression, exp.Literal) else None
         order_node = ast_copy.args.get("order")
 
         # Fast Path 1: Fully Co-located Local Join Pushdown (Zero Cross-Node Shuffle!)
@@ -763,7 +795,7 @@ class DistributedQueryEngine:
                     result["plan"]["join_strategy"] = strat_name
                     return result
 
-                sql_str = ast_copy.sql(dialect="mysql")
+                sql_str = self._scatter_sql(ast_copy) if len(coloc_shards) > 1 else ast_copy.sql(dialect="mysql")
                 t_db = time.perf_counter()
                 with ThreadPoolExecutor(max_workers=len(coloc_shards)) as pool:
                     futs = {s: pool.submit(self.cluster.execute_on_shard, s, sql_str) for s in coloc_shards}
@@ -772,10 +804,10 @@ class DistributedQueryEngine:
 
                 t_merge = time.perf_counter()
                 merged = [r for rows in shard_rows for r in rows]
-                if order_node is not None and merged:
-                    merged = self._sort_rows(merged, order_node)
-                if limit_val is not None:
-                    merged = merged[:limit_val]
+                if len(coloc_shards) > 1:
+                    if order_node is not None and merged:
+                        merged = self._sort_rows(merged, order_node, ast_copy, projected=True)
+                    merged = self._global_page(merged, ast_copy)
                 merge_ms = round((time.perf_counter() - t_merge) * 1000, 3)
                 return {
                     "type": "SELECT",
@@ -925,13 +957,12 @@ class DistributedQueryEngine:
                 for r in fut.result():
                     art_map[str(r["aid"])] = r
 
-            # If article filter is selective (< 5000 articles), push aid IN (...) or cap safely
+            # A fixed overfetch can miss every qualifying article. Only
+            # cap plain, unordered reads without a post-join filter.
             ur_limit_clause = ""
-            if limit_val is not None and not order_node and not art_preds:
+            if (limit_val is not None and not order_node and not art_preds
+                    and not ast.args.get("offset") and not ast.args.get("distinct")):
                 ur_limit_clause = f" LIMIT {limit_val}"
-            elif limit_val is not None and not order_node and len(art_map) > 0:
-                # Overfetch moderately so after hash join we easily have limit_val rows
-                ur_limit_clause = f" LIMIT {max(limit_val * 5, 500)}"
 
             if art_preds and 0 < len(art_map) <= 1000:
                 aid_in = ",".join(f"'{a}'" for a in art_map.keys())
@@ -987,11 +1018,10 @@ class DistributedQueryEngine:
             joined.append(combined)
 
         if order_node is not None and joined:
-            joined = self._sort_rows(joined, order_node)
+            joined = self._sort_rows(joined, order_node, ast)
 
         projected = self._project_rows(joined, ast)
-        if limit_val is not None:
-            projected = projected[:limit_val]
+        projected = self._global_page(projected, ast)
         merge_ms = round((time.perf_counter() - t_merge) * 1000, 3)
 
         pushed_sql = {f"user_read@{s}": ur_sql for s in user_read_shards}
@@ -1125,12 +1155,10 @@ class DistributedQueryEngine:
 
         order_node = ast.args.get("order")
         if order_node is not None and current_rows:
-            current_rows = self._sort_rows(current_rows, order_node)
+            current_rows = self._sort_rows(current_rows, order_node, ast)
 
         projected = self._project_rows(current_rows, ast)
-        limit_node = ast.args.get("limit")
-        if limit_node and isinstance(limit_node.expression, exp.Literal):
-            projected = projected[: int(limit_node.expression.this)]
+        projected = self._global_page(projected, ast)
         merge_ms = round((time.perf_counter() - t_merge) * 1000, 3)
 
         target_shards = list(dict.fromkeys(s for sl in table_shards.values() for s in sl))
@@ -1172,28 +1200,29 @@ class DistributedQueryEngine:
             return "aid", "aid"
         return "uid", "uid"
 
-    def _sort_rows(self, rows: List[Dict[str, Any]], order_node: exp.Order) -> List[Dict[str, Any]]:
+    @staticmethod
+    def _sort_rows(rows: List[Dict[str, Any]], order_node: exp.Order, ast: exp.Select,
+                   *, projected: bool = False) -> List[Dict[str, Any]]:
+        """Resolve output aliases on either side of projection before global paging."""
         result = list(rows)
+        aliases = {s.alias: s.this for s in ast.expressions if isinstance(s, exp.Alias)}
         for ordered in reversed(order_node.expressions):
-            desc = bool(ordered.args.get("desc"))
-            key_expr = ordered.this
-            if isinstance(key_expr, exp.Column):
-                key_full = f"{key_expr.table}.{key_expr.name}" if key_expr.table else key_expr.name
-                key_bare = key_expr.name
-            else:
-                key_full = key_expr.sql(dialect="mysql").strip("`")
-                key_bare = key_full
-
-            def _sort_key(r: Dict[str, Any]) -> Tuple[int, Any]:
-                val = r.get(key_full, r.get(key_bare))
-                if val is None:
-                    return (1, 0)
-                try:
-                    return (0, float(val))
-                except (ValueError, TypeError):
-                    return (0, str(val))
-
-            result.sort(key=_sort_key, reverse=desc)
+            key = ordered.this
+            if isinstance(key, exp.Literal) and key.is_int and 1 <= int(key.this) <= len(ast.expressions):
+                key = ast.expressions[int(key.this) - 1].unalias()
+            if isinstance(key, exp.Column) and not key.table and key.name in aliases:
+                key = aliases[key.name]
+            if not isinstance(key, exp.Column):
+                raise ValueError("Distributed ORDER BY requires a column or column alias")
+            names = [f"{key.table}.{key.name}", key.name] if key.table else [key.name]
+            if projected:
+                names = [alias for alias, col in aliases.items() if col == key] + names
+            name = next((n for n in names if n in result[0]), None)
+            if name is None:
+                raise ValueError("Include the distributed ORDER BY column in the projection")
+            # Keep VARCHAR IDs lexical and BIGINTs exact. MySQL puts NULL first
+            # in ascending order, and last in descending order.
+            result.sort(key=lambda r: (r[name] is not None, r[name]), reverse=bool(ordered.args.get("desc")))
         return result
 
     def _project_rows(self, rows: List[Dict[str, Any]], ast: exp.Select) -> List[Dict[str, Any]]:
