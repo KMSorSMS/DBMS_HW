@@ -6,7 +6,6 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{array}
-\usepackage{multirow}
 \usepackage{amsmath,amssymb}
 \usepackage{hyperref}
 \usepackage{xcolor}
@@ -93,14 +92,14 @@
 % ======================================================================
 \thispagestyle{empty}
 \begin{center}
-  {\small\bfseries\color{accentteal} DISTRIBUTED DATABASE SYSTEMS --- COURSE PROJECT REPORT \& SYSTEM MANUAL}\\[8pt]
-  {\LARGE\bfseries\color{primaryblue} Design and Implementation of a Containerized Multi-Host Distributed Database System with Adaptive Query Optimization, Tiered Caching, and Hot-Standby Fault Tolerance}\\[14pt]
+  {\small\bfseries\color{accentteal} DISTRIBUTED DATABASE SYSTEMS --- REPORT \& MANUAL}\\[8pt]
+  {\LARGE\bfseries\color{primaryblue} A Distributed Database for Article Readership\\[4pt]{\Large Query Placement and Recovery Across Two Hosts}}\\[14pt]
 
   \begin{tabular}{c@{\qquad\qquad}c}
     \textbf{Ziwei Yuan} (Leading Role) & \textbf{Pablo Biedma} \\
-    \texttt{Student ID: 2026310771} & \\
+    \texttt{Student ID: 2026310771} & \texttt{Student ID: 2026380020} \\
   \end{tabular}\\[8pt]
-  {\small\color{cmtcolor} Deployment Testbed: Physical Servers \texttt{qjh000} (DC1) $\leftrightarrow$ \texttt{qjh002} (DC2) \quad$\cdot$\quad \today}
+  {\small\color{cmtcolor} Deployment Testbed: Physical Servers \texttt{qjh000} (DC1) $\leftrightarrow$ \texttt{qjh002} (DC2) \quad$\cdot$\quad 22 December 2026}
 \end{center}
 
 \vspace{4pt}
@@ -108,9 +107,9 @@
 \vspace{4pt}
 
 \begin{abstract}
-\noindent This project designs, implements, and empirically evaluates a containerized Distributed Database Management System (DDBMS) deployed across two physical Linux hosts (\texttt{qjh000} and \texttt{qjh002}). Five MySQL~8.0 instances (\texttt{innodb\_flush\_log\_at\_trx\_commit=1}, \texttt{sync\_binlog=1}) provide two primary shards, two cross-host asynchronous GTID hot standbys, and one elastic expansion node. A Python/FastAPI coordinator powered by \texttt{sqlglot} parses SQL, maintains a persistent SQLite fragment catalog, coordinates multi-site writes via MySQL XA two-phase commit (2PC), pushes co-located joins and two-phase aggregations to MySQL, refreshes affected \texttt{Be-Read} rows atomically on \texttt{Read} mutations, caches query results in Redis~7 with $O(1)$ version invalidation, and streams unstructured article media directly from two-node Hadoop HDFS~3.3.6 ($RF=2$).
+\noindent A reader in Beijing can open a technology article stored on another server. For science articles, each server has a copy. Which records must cross the network, and how can the two sites keep their statistics consistent as reads arrive? We implemented a distributed database on two Linux servers to investigate these questions. We partition users and their reads by region, replicate science articles and store multimedia in Hadoop HDFS. A FastAPI coordinator uses SQLGlot to route joins, Redis to cache results and SQLite to persist placement and transaction decisions. Two MySQL primaries each have an asynchronous standby on the opposite host. A fifth instance accepts fragments during expansion.
 
-Across two-host experiments over the complete dataset (10,000 users, 10,000 articles, 1,000,000 reads, and 30,496 media files totaling \textbf{15.57\,GiB} logical / \textbf{31.53\,GiB} physical $RF=2$ verified 100\% by SHA-256 manifest audit), parallel bulk loading finishes in \textbf{18.22\,s}, WebHDFS uploads peak at \textbf{255.7\,MiB/s}, and a fair paired Q4 benchmark (pruning and pushdown enabled, Redis disabled, identical ordered top-20 rows) demonstrates \textbf{1,030.7$\times$} speedup from replica-aware co-located 3-way join pushdown (\textbf{7.18\,ms} vs.\ \textbf{7,404.1\,ms} hybrid semi-join). Under strict XA durability, full \texttt{Be-Read} rebuild takes \textbf{2.34\,s} (exact 10,000 articles), single-record XA writes complete in \textbf{44.4--49.0\,ms}, atomic \texttt{+DBMS3} / \texttt{-DBMS3} rebalancing across 11,022 rows completes in \textbf{900.8\,ms} / \textbf{1,007.9\,ms} with catalog persistence across coordinator restarts, and a real primary container outage (\texttt{docker stop ddb-dbms1}) recovers automatically via heartbeat promotion in \textbf{2.21\,s} end-to-end (with \textbf{1.19\,s} GTID failback).
+The dataset contains 10,000 users, 10,000 articles and one million reads. The SHA-256 audit matched all 30,496 media files (15.57\,GiB logical, 31.53\,GiB physical). For one ordered science query, the median HTTP latency fell from 7,404.08\,ms with the hybrid plan to 7.18\,ms with local joins. Both plans returned the same 20 rows with Redis disabled. MySQL XA coordinates writes to both sites, including the affected \texttt{Be-Read} rows. Rebuilding that table took 2.34\,s. Adding a third active database moved 11,022 rows in 900.8\,ms while requests waited. When we stopped the DBMS1 container, the first verified read succeeded 2.21\,s after the first failed request. This test leaves the coordinator running. Asynchronous replication can still lose recent commits.
 \end{abstract}
 
 \vspace{10pt}
@@ -122,10 +121,10 @@ Across two-host experiments over the complete dataset (10,000 users, 10,000 arti
   \renewcommand{\arraystretch}{1.22}
   \footnotesize
   \begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X >{\centering\arraybackslash}X@{}}
-    \textbf{\large\color{primaryblue} 18.22\,s} & \textbf{\large\color{primaryblue} 1,030.7$\times$} & \textbf{\large\color{accentteal} 721.9 QPS} & \textbf{\large\color{passgreen} 2.21\,s / 38.7\,ms} \\
-    1.02M-Row Bulk Load & Paired Q4 Speedup & Peak Cached QPS & Real Outage / Sim Promo \\[6pt]
-    \textbf{\large\color{primaryblue} 30,496 / 100\%} & \textbf{\large\color{primaryblue} 2.34\,s} & \textbf{\large\color{accentteal} 0.19--0.36\,ms} & \textbf{\large\color{passgreen} 900.8\,ms} \\
-    HDFS SHA-256 (15.57\,GiB) & XA \texttt{Be-Read} Rebuild & Cached Top-5 Media & XA \texttt{+DBMS3} Scale-Out \\
+    \textbf{\large\color{primaryblue} 1,000,000} & \textbf{\large\color{primaryblue} 1,030.7$\times$} & \textbf{\large\color{accentteal} 24.83\,ms} & \textbf{\large\color{passgreen} 2.21\,s} \\
+    User--Read join rows & Paired Q4 speedup & Promotion only & Read recovery \\[6pt]
+    \textbf{\large\color{primaryblue} 30,496 / 100\%} & \textbf{\large\color{primaryblue} 2.34\,s} & \textbf{\large\color{accentteal} 1.19\,s} & \textbf{\large\color{passgreen} 900.8\,ms} \\
+    HDFS SHA-256 (15.57\,GiB) & XA \texttt{Be-Read} Rebuild & GTID failback & XA \texttt{+DBMS3} Scale-Out \\
   \end{tabularx}
   \vspace{6pt}
 \end{minipage}%
@@ -134,7 +133,7 @@ Across two-host experiments over the complete dataset (10,000 users, 10,000 arti
 \vspace{12pt}
 \begin{center}
   \footnotesize\color{cmtcolor}
-  \textbf{Project Deliverables:} Live Two-Host Docker Cluster (\texttt{http://172.31.32.2:28080}) \quad$\cdot$\quad 1080p@24fps HD Demo Videos (\texttt{demo\_walkthrough\_en.mp4}) \quad$\cdot$\quad Verification \& Benchmark Suite (\texttt{scripts/}, \texttt{tests/})
+  \textbf{Project Deliverables:} Live Two-Host Docker Cluster (\texttt{http://172.31.32.2:28080}) \quad$\cdot$\quad 1080p@24fps demo (\texttt{demo\_walkthrough\_en.mp4}) \quad$\cdot$\quad Verification \& Benchmark Suite (\texttt{scripts/}, \texttt{tests/})
 \end{center}
 
 \newpage
@@ -228,16 +227,16 @@ Table~\ref{tab:coverage} maps every core requirement (\textbf{F1--F5}) and optio
 \toprule
 \textbf{ID} & \textbf{Requirement} & \textbf{Module(s)} & \textbf{Verified Implementation \& Two-Host Result} & \textbf{Status} \\
 \midrule
-\textbf{F1} & Bulk Load \& HDFS & \texttt{bulk\_loader}, \texttt{media\_audit} & Parallel \texttt{LOAD DATA} (1.02M rows in \textbf{18.22\,s}); 100\% HDFS manifest SHA-256 verified (\textbf{30,496/30,496} files, 15.57\,GiB, 0 missing; peak \textbf{255.7\,MiB/s}). & \verified \\
+\textbf{F1} & Bulk Load \& HDFS & \texttt{bulk\_loader}, \texttt{media\_audit} & Original \texttt{LOAD DATA} (1.02M rows in \textbf{18.22\,s}); 100\% HDFS manifest SHA-256 verified (\textbf{30,496/30,496} files, 15.57\,GiB, 0 missing; peak \textbf{255.7\,MiB/s}). & \verified \\
 \textbf{F2} & CRUD \& SQL Opt & \texttt{query\_engine}, \texttt{transactions} & Two-phase cross-site join aggregation (\texttt{COUNT}=1,000,000), fair paired Q4 speedup \textbf{1,030.7$\times$} (7.18 vs.\ 7,404\,ms), MySQL XA 2PC DML (44--49\,ms), Redis $O(1)$ cache. & \verified \\
 \textbf{F3} & Derived \texttt{Be-Read} & \texttt{analytics}, \texttt{read\_stats} & Atomic XA full rebuild in \textbf{2.34\,s} (exact 4,500/10,000 parity) plus in-transaction incremental refresh on every \texttt{Read} insert/update/delete (\texttt{check\_replicas} PASS). & \verified \\
 \textbf{F4} & Top-5 + HDFS Media & \texttt{analytics}, \texttt{hdfs\_client} & Strict HDFS reads (\texttt{DDB\_ALLOW\_LOCAL\_MEDIA=0}); daily/weekly/monthly Top-5 + featured HTML5 videos verified \texttt{X-Storage-Source: hdfs} (16.6--32.1\,ms cold, 0.19--0.36\,ms cached). & \verified \\
 \textbf{F5} & Live Monitoring & \texttt{monitor}, \texttt{index.html} & Concurrent 5-node MySQL health/row/QPS, GTID lag, 11-fragment catalog, Redis stats, HDFS JMX (30,496 blocks/DN), and P50/P95/P99 latency telemetry. & \verified \\
 \midrule
-\textbf{A1} & Hot-Standby HA & \texttt{cluster\_manager}, \texttt{observe\_ha} & Real \texttt{docker stop ddb-dbms1} auto-failover in \textbf{2.21\,s} end-to-end (24.8\,ms promotion); simulated promotion 31.9--38.7\,ms; GTID failback \textbf{1.19\,s} with divergence check. & \verified \\
+\textbf{A1} & Hot-Standby HA & \texttt{cluster\_manager}, \texttt{observe\_ha} & Real \texttt{docker stop ddb-dbms1} auto-failover in \textbf{2.21\,s} end-to-end (24.8\,ms promotion); simulated promotion 38.7\,ms for DBMS1; GTID failback \textbf{1.19\,s} with divergence check. & \verified \\
 \textbf{A2} & Dynamic Expansion & \texttt{cluster\_manager}, \texttt{transactions} & Atomic XA join of \texttt{DBMS3} migrating 4 paired fragments (11,022 rows) in \textbf{900.8\,ms}; durable SQLite catalog survives coordinator restart (3-node \texttt{COUNT}=10,000). & \verified \\
-\textbf{A3} & Graceful Node Drop & \texttt{cluster\_manager} & Atomic XA drain of all 11,022 rows from \texttt{DBMS3} back to \texttt{DBMS2} in \textbf{1,007.9\,ms} with per-batch read-back verification and zero row loss. & \verified \\
-\textbf{A4} & Online Migration & \texttt{transactions}, \texttt{query\_engine} & Operation gate serializes writers during fragment transfer (preventing write races) and XA cross-DC \texttt{User.region} tuple migration completes in \textbf{49.0\,ms}. & \verified \\
+\textbf{A3} & Graceful Node Drop & \texttt{cluster\_manager} & Atomic XA drain of all 11,022 rows from \texttt{DBMS3} back to \texttt{DBMS2} in \textbf{1,007.9\,ms} with per-batch read-back verification. & \verified \\
+\textbf{A4} & Cross-host Migration & \texttt{transactions}, \texttt{query\_engine} & Operation gate serializes writers during fragment transfer (preventing write races) and XA cross-DC \texttt{User.region} tuple migration completes in \textbf{49.0\,ms}. & \verified \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -307,7 +306,7 @@ Implemented in \texttt{coordinator/analytics.py}:
 % ======================================================================
 
 \subsection{Experimental Testbed}
-All experiments were conducted on our genuine two-host distributed cluster rather than a single-machine loopback simulation:
+The deployment experiments used two physical hosts. We ran the regression tests separately on local fixtures.
 \begin{itemize}[leftmargin=1.5em, itemsep=1.5pt]
   \item \textbf{Host 1 (\texttt{qjh000}, \texttt{172.31.32.2}):} 180-core Intel Xeon Platinum 8457C, 1.9\,TiB RAM, Ubuntu 22.04, Docker 27.0.3. Hosts \texttt{DBMS1}, \texttt{DBMS2-Standby}, \texttt{Redis 7}, \texttt{HDFS NameNode + DataNode1}, and the \texttt{Coordinator}.
   \item \textbf{Host 2 (\texttt{qjh002}, \texttt{172.31.35.36}):} 180-core Intel Xeon Platinum 8457C, 1.9\,TiB RAM, Ubuntu 22.04, Docker 29.5.1. Hosts \texttt{DBMS2}, \texttt{DBMS1-Standby}, \texttt{DBMS3}, and \texttt{HDFS DataNode2}.
@@ -346,7 +345,7 @@ The baseline latencies in Table~\ref{tab:dml} used independent autocommits (\tex
 \subsection{Correctness Verification (Unit Suite and Live Two-Host Checks)}
 We verified distributed correctness at two levels:
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-  \item \textbf{Local Regression Suite (27/27 PASS):} Runs the real parser, planner, and coordinator against SQLite site fixtures and XA/GTID/WebHDFS protocol doubles, verifying cross-site \texttt{COUNT}/\texttt{GROUP BY}/\texttt{AVG} merges, non-double-counting replicated-table counts even with \texttt{enable\_pruning=False}, prepare/commit fault injection, missing-receipt blocking, concurrent insert serialization during fragment migration, and GTID wait timeouts.
+  \item \textbf{Local regression suite.} The lab revision passed 27 tests. The submission revision passes 36 tests with SQLite and protocol doubles. The nine additional tests cover global pagination, duplicate removal, empty and filtered counts, sorting and both Q4 plans. The two-host timings predate those changes.
   \item \textbf{Live Two-Host Verification (\texttt{qjh000} $\leftrightarrow$ \texttt{qjh002}):} Over the full 1,000,000-row MySQL~8.0 dataset, \texttt{SELECT COUNT(*) FROM user u JOIN user\_read r ON u.uid=r.uid} returns a single merged total of \textbf{1,000,000} (121.7\,ms); \texttt{GROUP BY r.agreeOrNot} returns two merged rows (740,853 and 259,147; 1,061.0\,ms); 3-way \texttt{science} join \texttt{COUNT(*)} returns \textbf{449,809} (682.0\,ms); and \texttt{SELECT COUNT(*) FROM article} returns exact \textbf{10,000} both with and without partition pruning (7.5--7.9\,ms). \texttt{scripts/check\_replicas.py} confirms exact key parity between \texttt{Article} and \texttt{Be-Read} on both primaries and verifies that live XA \texttt{Read} inserts and deletes keep both \texttt{science} \texttt{Be-Read} copies identical while both GTID standbys remain healthy (\texttt{IO:Yes, SQL:Yes, Lag:0s}).
 \end{enumerate}
 
@@ -362,7 +361,7 @@ We evaluated six representative queries under three configurations: (1)~\emph{Ba
 
 \begin{table}[H]
 \centering
-\caption{Query Optimization Ablation Results (Median Latency in ms and Speedup over Baseline).}
+\caption{Original optimization study. Median latency in ms and speedup over the full-transfer baseline.}
 \label{tab:ablation}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -380,7 +379,7 @@ Q6: \texttt{Article}\,$\bowtie$\,\texttt{Be-Read} Top-10 & Co-located Join Pushd
 \end{tabularx}
 \end{table}
 
-While the original 20,538$\times$ Q4 ratio compares a 69.48\,s full-table Python pull against a 3.38\,ms shard-local join (combining multiple optimizations), we additionally ran the fair paired comparison (\texttt{scripts/compare\_q4.py}, 10 alternating trials after warm-up) with partition pruning and predicate pushdown \emph{enabled} on both plans, Redis \emph{disabled}, and strict equality checks on the exact same 20 rows ordered by \texttt{read\_id}. Even against the pushed hybrid semi-join (\textbf{7,404.08\,ms} median HTTP latency), replica-aware co-located 3-way join pushdown completes in \textbf{7.18\,ms} median---isolating a verified \textbf{1,030.7$\times$} speedup directly attributable to \texttt{science} replication and local 3-way join execution.
+The original Q4 comparison disabled several optimizations at once. In the paired test (\texttt{scripts/compare\_q4.py}), both plans used pruning and pushdown with Redis disabled. After one warm-up pair, we alternated execution order over ten pairs and checked the same 20 rows ordered by \texttt{read\_id}. The hybrid plan brings matching rows to the coordinator for a hash join and sort. Local joins let each site return at most 20 candidates. Median HTTP latency fell from 7,404.08\,ms to 7.18\,ms, a \textbf{1,030.7$\times$} ratio using unrounded timings. This result depends on the query, placement and implementations.
 
 \subsection{Derived Analytics and Top-5 Multimedia Retrieval}
 Figure~\ref{fig:analytics} details the performance of derived table computation and end-to-end Top-5 retrieval:
@@ -398,7 +397,7 @@ Figure~\ref{fig:analytics} details the performance of derived table computation 
 \end{figure}
 
 \subsection{Concurrent Throughput and Tail-Latency Scalability}
-We evaluated mixed workloads (single-table pruned scans, co-located joins, and distributed \texttt{GROUP BY} aggregations) across 1 to 64 concurrent client threads (Figure~\ref{fig:conc}). Without caching, throughput peaks at \textbf{481.3\,QPS} (4 threads) before saturating the single-process Python coordinator and MySQL connection pool (P95 latency reaches 322\,ms at 64 threads). Enabling Redis caching raises peak throughput by 50\% to \textbf{721.9\,QPS} at 32 threads while slashing P95 tail latency by 2.4$\times$--4.2$\times$ (59.7\,ms at 32 threads, 132.8\,ms at 64 threads).
+In the original deployment we evaluated mixed workloads (single-table pruned scans, co-located joins, and distributed \texttt{GROUP BY} aggregations) across 1 to 64 concurrent client threads (Figure~\ref{fig:conc}). Without caching, throughput peaks at \textbf{481.3\,QPS} (4 threads) before saturating the single-process Python coordinator and MySQL connection pool (P95 latency reaches 322\,ms at 64 threads). Enabling Redis caching raises peak throughput by 50\% to \textbf{721.9\,QPS} at 32 threads while slashing P95 tail latency by 2.4$\times$--4.2$\times$ (59.7\,ms at 32 threads, 132.8\,ms at 64 threads).
 
 \begin{figure}[H]
   \centering
@@ -410,8 +409,8 @@ We evaluated mixed workloads (single-table pruned scans, co-located joins, and d
 \subsection{High Availability Failover, Real Outage Recovery, and Elastic Scaling}
 Figure~\ref{fig:ha} shows the original simulated promotion and migration breakdown; on the revised deployment (\texttt{sync\_binlog=1}, \texttt{innodb\_flush\_log\_at\_trx\_commit=1}, XA 2PC, and SQLite catalog persistence), we evaluated both simulated switchover and a genuine primary container outage:
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt]
-  \item \textbf{Simulated Promotion vs.\ Real Physical Outage (\texttt{docker stop ddb-dbms1}):} Simulated standby promotion (bypassing detection while checking GTID watermarks and \texttt{XA RECOVER}) takes \textbf{31.9--38.7\,ms} (original non-XA median 19.6--20.4\,ms). Under an independently initiated real primary stop monitored by \texttt{scripts/observe\_ha.py}, heartbeat detection triggered automatic promotion \textbf{1,536.3\,ms} after the first missed probe, standby promotion took \textbf{24.8\,ms}, and total recovery from the first failed client query to a verified read of all 5,957 Beijing users on \texttt{dbms1\_standby} (\texttt{qjh002}) was \textbf{2,206.2\,ms (2.21\,s)}. A probe write committed to the promoted standby during the real outage survived subsequent GTID failback (\textbf{1,185.7\,ms}), after which both standbys resumed \texttt{IO:Yes, SQL:Yes, Lag:0s}. Because MySQL replication is asynchronous, abrupt primary loss can still lose commits not yet shipped to the standby, and network partitions require external fencing.
-  \item \textbf{Atomic XA Expansion (\texttt{+DBMS3}) \& Graceful Drain (\texttt{-DBMS3}):} Moving all four paired fragments (11,022 rows) inside a single cross-site XA transaction with per-batch read-back verification and key-only source deletion completes in \textbf{900.8\,ms} (scale-out) and \textbf{1,007.9\,ms} (drain), compared with 683.2\,ms / 741.6\,ms before XA and operation-gate serialization. Restarting the coordinator mid-scale-out confirmed durable SQLite route recovery (\texttt{article\_technology} owned by \texttt{dbms3}; 3-node \texttt{COUNT(*)} = exact 10,000).
+  \item \textbf{Simulated promotion and primary container outage (\texttt{docker stop ddb-dbms1}):} Simulated standby promotion (bypassing detection while checking GTID watermarks and \texttt{XA RECOVER}) takes \textbf{38.7\,ms for DBMS1} (original non-XA median 19.6--20.4\,ms). Under an independently initiated real primary stop monitored by \texttt{scripts/observe\_ha.py}, heartbeat detection triggered automatic promotion \textbf{1,536.3\,ms} after the first missed probe, standby promotion took \textbf{24.8\,ms}, and total recovery from the first failed client query to a verified read of all 5,957 Beijing users on \texttt{dbms1\_standby} (\texttt{qjh002}) was \textbf{2,206.2\,ms (2.21\,s)}. A probe write committed to the promoted standby during the real outage survived subsequent GTID failback (\textbf{1,185.7\,ms}), after which both standbys resumed \texttt{IO:Yes, SQL:Yes, Lag:0s}. Because MySQL replication is asynchronous, abrupt primary loss can still lose commits not yet shipped to the standby, and network partitions require external fencing.
+  \item \textbf{Atomic XA Expansion (\texttt{+DBMS3}) \& Graceful Drain (\texttt{-DBMS3}):} Moving all four paired fragments (11,022 rows) inside a single cross-site XA transaction with per-batch read-back verification and key-only source deletion completes in \textbf{900.8\,ms} (scale-out) and \textbf{1,007.9\,ms} (drain), compared with 683.2\,ms / 741.6\,ms before XA and operation-gate serialization. Restarting the coordinator after expansion confirmed durable SQLite route recovery (\texttt{article\_technology} owned by \texttt{dbms3}; 3-node \texttt{COUNT(*)} = exact 10,000).
 \end{itemize}
 
 \begin{figure}[H]
@@ -422,26 +421,26 @@ Figure~\ref{fig:ha} shows the original simulated promotion and migration breakdo
 \end{figure}
 
 \subsection{Live System Console and End-to-End Verification Showcase}
-Figures~\ref{fig:ui_core} and~\ref{fig:ui_ha} show unedited 1080p captures from the live Web Console on \texttt{qjh000} and \texttt{qjh002}. Note that Figure~\ref{fig:ui_core}(a) was captured prior to the full HDFS manifest backfill (when 3,376 blocks were loaded); after running \texttt{scripts/media\_audit.py --fill-missing}, both DataNodes hold all \textbf{30,496} verified blocks (31.53\,GiB physical, 0 missing). Figure~\ref{fig:ui_ha}(a) illustrates simulated standby promotion via the console button, complemented by the real \texttt{docker stop} heartbeat failover benchmark reported above.
+Figures~\ref{fig:ui_core} and~\ref{fig:ui_ha} show frames from the December 22 English recording. Times refer to the video. Its console demonstration uses simulated promotion. The separate DBMS1 container stop above measures recovery including detection. The paired SQL measurements and the timings in the video come from different runs.
 
 \begin{figure}[tbp]
   \centering
   \begin{subfigure}[t]{0.96\textwidth}
     \centering
     \framedshot{\textwidth}{figures/ui/ui_01_monitor.png}
-    \caption{Tab 1 (Live Cluster Monitor): Exact 5-table fragmentation/replication counts (182.88\,MB / 153.55\,MB), 0\,s-lag cross-host GTID Hot Standbys, 11-fragment catalog, and 2 Live HDFS DataNodes (3,376 replicated blocks).}
+    \caption{At 00:14 the monitor shows fragment ownership and both HDFS DataNodes after the media backfill.}
   \end{subfigure}
   \\[8pt]
   \begin{subfigure}[t]{0.485\textwidth}
     \centering
     \framedshot{\textwidth}{figures/ui/ui_02_sql_3way.png}
-    \caption{Tab 2 (SQL Workbench): Replica-Aware Co-located 3-Way JOIN (\texttt{science}) pushed in parallel to \texttt{dbms1, dbms2}.}
+    \caption{At 00:40 the SQL workbench shows both sites executing the science join locally.}
   \end{subfigure}
   \hfill
   \begin{subfigure}[t]{0.485\textwidth}
     \centering
     \framedshot{\textwidth}{figures/ui/ui_03_top5_hdfs_video.png}
-    \caption{Tab 3 (Top-5 Popular Articles): \texttt{Be-Read} metrics + HDFS full text, JPEG gallery, and live HTML5 H.264/AAC video playback.}
+    \caption{At 01:06 the browser plays an HDFS video alongside the article text and image gallery.}
   \end{subfigure}
   \caption{Live Web Console verification of core requirements \textbf{F1--F5} on the two-host physical cluster.}
   \label{fig:ui_core}
@@ -452,21 +451,21 @@ Figures~\ref{fig:ui_core} and~\ref{fig:ui_ha} show unedited 1080p captures from 
   \begin{subfigure}[t]{0.485\textwidth}
     \centering
     \framedshot{\textwidth}{figures/ui/ui_04_failover_monitor.png}
-    \caption{Simulated promotion of the DBMS1 standby on \texttt{qjh002}.}
+    \caption{At 01:47 the coordinator routes Beijing requests to the DBMS1 standby during a simulation.}
   \end{subfigure}
   \hfill
   \begin{subfigure}[t]{0.485\textwidth}
     \centering
     \framedshot{\textwidth}{figures/ui/ui_05_scaleout_monitor.png}
-    \caption{Scale-Out (\textbf{A2/A4}): \texttt{dbms3} joined as \texttt{primary} holding 5,500 articles, 5,500 \texttt{Be-Read} \& 22 \texttt{Popular-Rank} rows.}
+    \caption{At 02:10 DBMS3 holds 5,500 articles, 5,500 statistics rows and 22 weekly or monthly rankings.}
   \end{subfigure}
   \\[8pt]
   \begin{subfigure}[t]{0.92\textwidth}
     \centering
     \framedshot{\textwidth}{figures/ui/ui_06_ha_audit.png}
-    \caption{Tab 4 (Cluster Audit \& Event Log): Timestamped audit trail confirming online \texttt{SCALE\_OUT} (685.4\,ms), per-fragment \texttt{DATA\_MIGRATION}, and graceful \texttt{SCALE\_IN} (700.8\,ms, 11,022 rows drained cleanly back to \texttt{dbms2}).}
+    \caption{At 02:19 the event log records the return of 11,022 rows to DBMS2 and the removal of DBMS3 from active service.}
   \end{subfigure}
-  \caption{Live Web Console verification of advanced capabilities \textbf{A1--A4} (Hot-Standby HA, Elastic Scaling, and Online Migration).}
+  \caption{Console demonstration of advanced capabilities \textbf{A1--A4} (Hot-Standby HA, Elastic Scaling, and Cross-host Migration).}
   \label{fig:ui_ha}
 \end{figure}
 
@@ -475,12 +474,12 @@ Figures~\ref{fig:ui_core} and~\ref{fig:ui_ha} show unedited 1080p captures from 
 \section{Conclusion and Future Work}
 % ======================================================================
 
-In this project, we designed, implemented, and empirically validated a containerized multi-host Distributed Database Management System deployed across two physical servers (\texttt{qjh000} and \texttt{qjh002}). By combining MySQL~8.0 horizontal and derived fragmentation, MySQL XA two-phase commit with durable SQLite routing and receipt recovery, two-phase distributed join aggregation, Redis~7 $O(1)$ version-invalidated caching, cross-host GTID hot-standby failover, and 100\% SHA-256-verified two-node Hadoop HDFS~3.3.6 media storage, the system fulfills every core requirement (\textbf{F1--F5}) and all four optional advanced features (\textbf{A1--A4}). Live two-host verification confirms \textbf{1,030.7$\times$} fair paired Q4 join speedup (7.18\,ms vs.\ 7.40\,s), \textbf{30,496/30,496} HDFS media integrity (15.57\,GiB logical / 31.53\,GiB physical $RF=2$), \textbf{2.34\,s} XA \texttt{Be-Read} rebuild with atomic per-read incremental updates, \textbf{900.8\,ms} XA elastic scale-out surviving coordinator restarts, and \textbf{2.21\,s} automatic end-to-end recovery under a real primary container outage (\texttt{docker stop ddb-dbms1}).
+The experiments show how the choice of fragment placement affects both query cost and recovery. Replicating science articles lets both sites join local reads and return a small ordered result. With this layout, the paired Q4 test yielded a \textbf{1,030.7$\times$} speedup. Replication also adds work to writes. The coordinator uses XA to keep both science copies consistent and serializes changes during fragment movement. This simplifies recovery but makes clients wait. Automated promotion restored reads in \textbf{2.21\,s} after one primary container stopped. Loss of the host running the coordinator or NameNode remains outside this test.
 
 Several promising directions remain for future work:
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
   \item \textbf{Cost-Based Query Optimization (CBO):} Incorporating live table histograms and cardinality estimators to automatically select optimal join orderings and broadcast vs.\ shuffle strategies on arbitrary $N$-way queries.
-  \item \textbf{Semi-Synchronous Replication \& External Fencing:} Upgrading asynchronous GTID replication to semi-synchronous replication with STONITH/lease-based fencing to bound uncommitted write loss under abrupt primary crash or network partition.
+  \item \textbf{Semi-Synchronous Replication \& External Fencing:} Upgrading asynchronous GTID replication to semi-synchronous replication with STONITH/lease-based fencing to limit the loss of recently committed writes under abrupt primary crash or network partition.
   \item \textbf{Multi-Coordinator High Availability:} Deploying coordinator replicas behind a load balancer with Raft/etcd-backed fragment metadata storage to eliminate the coordinator itself as a single point of failure.
 \end{enumerate}
 
@@ -532,6 +531,8 @@ ddb-project/
 |   |-- cache_manager.py            # Redis look-aside cache & O(1) version invalidation
 |   |-- hdfs_client.py              # WebHDFS parallel upload/stream & JMX telemetry
 |   |-- bulk_loader.py              # Partitioned LOAD DATA LOCAL INFILE loader
+|   |-- transactions.py             # XA recovery and durable routing
+|   |-- read_stats.py               # Incremental Be-Read updates
 |   |-- query_engine.py             # sqlglot AST parser, optimizer & distributed executor
 |   |-- analytics.py                # Be-Read, Popular-Rank & Top-5 HDFS retrieval
 |   |-- monitor.py                  # Live DBMS, Redis, HDFS & latency telemetry
@@ -546,10 +547,12 @@ ddb-project/
 |-- report/
 |   |-- report_and_manual.tex       # LaTeX source for this Report & System Manual
 |   |-- report_and_manual.pdf       # Compiled PDF deliverable
-|   |-- benchmark_results.json      # Raw benchmark measurements
+|   |-- benchmark_results.json      # Original baseline measurements
+|   |-- verified_revision_results.json # December 22 lab results
 |   `-- figures/                    # 6 analytical plots + 6 live 1080p UI screenshots
-|-- demo_walkthrough.mp4            # 1080p@24fps end-to-end system demonstration video
-`-- DEMO_GUIDE.md                   # Complete live demo & recording script
+|-- demo_walkthrough_en.mp4         # English recording embedded on slide 12
+|-- DDB_Defense_EN.pptx             # Slides and timed speaker notes
+`-- DEMO_GUIDE.md                   # Demonstration and recording guide
 \end{lstlisting}
 
 \subsection{Prerequisites and Cross-Host Port Allocation}
@@ -589,7 +592,7 @@ python3 run_gen_10g.py
 \end{lstlisting}
 
 \needspace{6\baselineskip}
-\textbf{Step 2: Launch Docker Compose Stacks on Both Hosts.}
+\textbf{Step 2: Launch Docker Compose Stacks on Both Hosts.} Check the host paths and addresses in Compose and HDFS configuration. Keep one coordinator with its persistent \texttt{ddb\_coordinator\_state} volume and matching databases. Use \texttt{DDB\_ALLOW\_LOCAL\_MEDIA=0}. Run initialization and loading only on a fresh test deployment.
 \begin{lstlisting}[language=bash]
 # On qjh000 (DC1):
 cd /home/yzwliam/ddb-project/docker/qjh000 && docker compose up -d --build
@@ -634,7 +637,7 @@ The Web Console provides four interactive views:
   \item \textbf{Tab 1 (Cluster Monitor \& Shards):} Real-time KPI cards, 5-node MySQL storage/GTID table, 11-fragment dynamic catalog, live HDFS DataNode blocks, and recent SQL telemetry.
   \item \textbf{Tab 2 (Distributed SQL Workbench):} Nine one-click SQL/DML presets, toggleable \texttt{Redis Cache} / \texttt{Partition Pruning} / \texttt{Predicate \& Join Pushdown} ablation flags, live execution-plan visualizer, and result grid.
   \item \textbf{Tab 3 (Top-5 Popular Articles):} Daily/Weekly/Monthly granularity selector with \texttt{[VIDEO]} bucket tagging, \texttt{Be-Read} metrics, HDFS full-text previews, JPEG galleries, and native HTML5 H.264/AAC video playback.
-  \item \textbf{Tab 4 (High Availability \& Dynamic Scaling):} One-click \texttt{DBMS1}/\texttt{DBMS2} failover \& failback, \texttt{+DBMS3} elastic expansion, \texttt{-DBMS3} graceful drop, analytical recomputation, and the timestamped Cluster Audit Log.
+  \item \textbf{Tab 4 (High Availability \& Dynamic Scaling):} Simulated \texttt{DBMS1}/\texttt{DBMS2} failover \& failback, \texttt{+DBMS3} elastic expansion, \texttt{-DBMS3} graceful drop, analytical recomputation, and the timestamped Cluster Audit Log.
 \end{itemize}
 
 \needspace{8\baselineskip}
@@ -660,14 +663,14 @@ python3 cli/ddb_cli.py --url http://172.31.32.2:28080
 \texttt{GET} & \texttt{/api/health}, \texttt{/api/monitor} & Liveness probe and full 5-node MySQL / Redis / HDFS / latency telemetry. \\
 \texttt{POST} & \texttt{/api/admin/init} & Provision all 5 schemas and configure bidirectional cross-host GTID replication. \\
 \texttt{POST} & \texttt{/api/bulk-load}, \texttt{/api/hdfs/upload} & Partitioned structured bulk load (\texttt{load\_data} / \texttt{batched\_insert}) and WebHDFS upload. \\
-\texttt{POST} & \texttt{/api/query} & Execute distributed SQL/DML with \texttt{enable\_cache}, \texttt{enable\_pruning}, \texttt{enable\_pushdown}. \\
+\texttt{POST} & \texttt{/api/query} & Execute distributed SQL/DML with \texttt{enable\_cache}, \texttt{enable\_pruning}, \texttt{enable\_pushdown}, \texttt{enable\_colocated}. \\
 \texttt{POST} & \texttt{/api/analytics/populate-beread} & Two-phase shard pushdown computation of \texttt{Be-Read} table. \\
 \texttt{POST} & \texttt{/api/analytics/populate-popular-rank} & Compute and shard daily/weekly/monthly \texttt{Popular-Rank} buckets. \\
 \texttt{GET} & \texttt{/api/analytics/popular/top5} & Retrieve Top-5 articles joined with \texttt{Be-Read} + \texttt{Article} + HDFS media links. \\
 \texttt{GET} & \texttt{/api/media/article/\{aid\}/\{file\}} & Stream text, JPEG images, or lossless MP4-remuxed HDFS videos (HTTP~206). \\
 \texttt{POST} & \texttt{/api/cluster/failover/\{shard\}} & Simulate primary outage and promote cross-host GTID standby (\texttt{dbms1}/\texttt{dbms2}). \\
 \texttt{POST} & \texttt{/api/cluster/failback/\{shard\}} & Verify GTID catch-up and re-arm standby replication. \\
-\texttt{POST} & \texttt{/api/cluster/expand}, \texttt{/api/cluster/drop} & Online cluster scale-out (\texttt{+DBMS3}) and graceful drain/drop (\texttt{-DBMS3}). \\
+\texttt{POST} & \texttt{/api/cluster/expand}, \texttt{/api/cluster/drop} & Pause requests for scale-out (\texttt{+DBMS3}) and graceful drain/drop (\texttt{-DBMS3}). \\
 \texttt{POST} & \texttt{/api/cache/flush} & Clear Redis cache entries and reset hit/miss counters. \\
 \bottomrule
 \end{tabularx}
@@ -677,13 +680,16 @@ python3 cli/ddb_cli.py --url http://172.31.32.2:28080
 \subsection{Verification, Benchmarking, Demo Reproduction, and Troubleshooting}
 \begin{lstlisting}[language=bash]
 # 1) On a disposable test deployment only. This changes data and routing.
+python3 -m unittest discover -s tests
 python3 scripts/smoke_test.py
+docker exec ddb-coordinator python3 -m scripts.check_replicas
+docker exec ddb-coordinator python3 -m scripts.compare_q4
 
 # 2) This benchmark reloads tables and switches active nodes.
 docker exec -e BENCH_OUT_DIR=/tmp/report ddb-coordinator python3 -m scripts.run_benchmarks
 
-# 3) Record automated 1080p@24fps walkthrough video & clean UI screenshots
-node scripts/record_demo.mjs
+# 3) On disposable data, record a separate English walkthrough
+OUT_VIDEO=demo-review.mp4 node scripts/record_demo.mjs --lang en
 
 # 4) Recompile this Report & System Manual PDF (requires tectonic)
 cd report && tectonic report_and_manual.tex
@@ -693,6 +699,7 @@ cd report && tectonic report_and_manual.tex
 \begin{itemize}[leftmargin=1.5em, itemsep=1.5pt]
   \item \textbf{Health \& Clean Cluster Verification:} Run \texttt{curl -s http://localhost:28080/api/health} (expects \texttt{\{"status":"ok","redis":true,"nodes":5\}}). After interactive demos, ensure any test rows (e.g., \texttt{aid='99999'}) are deleted and \texttt{DBMS3} is drained if returning to the baseline 2-node layout.
   \item \textbf{HDFS WebHDFS 307 Redirects:} Both HDFS DataNodes run with \texttt{network\_mode: host} so NameNode redirects resolve directly to physical host IPs (\texttt{172.31.32.2:29864} and \texttt{172.31.35.36:29865}). Verify 2 Live DataNodes via Tab~1 or \texttt{http://172.31.32.2:29870/jmx}.
+  \item \textbf{SQL scope.} For multi-site ordering, select the sort keys. The coordinator compares text using Python ordering and exact equality. MySQL collations may differ. Without pushdown the single-table aggregate option is plain \texttt{COUNT(*)}. Use pushdown for grouped queries and a co-located plan for aggregate joins.
   \item \textbf{GTID standby lag.} Check receiver and applier health. If a primary returns with divergent GTIDs, keep it isolated and reconcile its transactions before failback.
 \end{itemize}
 
@@ -701,7 +708,7 @@ cd report && tectonic report_and_manual.tex
 \section{Team Member Load Allocation}
 % ======================================================================
 
-In accordance with course requirements, the project workload was divided cleanly between two team members, with Member~1 serving as the leading role:
+Ziwei Yuan led the project. The allocation below describes implementation and evaluation work. Both authors share the presentation equally.
 
 
 \begin{table}[H]
@@ -718,15 +725,15 @@ In accordance with course requirements, the project workload was divided cleanly
 \begin{itemize}[leftmargin=1.2em, nosep, topsep=0pt]
   \item Overall multi-host distributed architecture design and cross-host Docker Compose orchestration (\texttt{qjh000} \& \texttt{qjh002}).
   \item Distributed SQL query engine (\texttt{sqlglot} parser, partition pruning, replica-aware routing, co-located join pushdown, hybrid semi-join, and two-phase aggregation).
-  \item Cross-host MySQL~8.0 GTID hot-standby failover, GTID failback, and dynamic node expansion/dropping with online fragment migration.
-  \item Two-host deployment, full 16\,GB HDFS backfill/verification, live evaluation, demo choreography, and final system integration.
+  \item Cross-host MySQL~8.0 GTID hot-standby failover, GTID failback, and dynamic node expansion/dropping with coordinated fragment migration.
+  \item Two-host deployment, HDFS backfill and verification of 30,496 files, live evaluation, demo choreography, and final system integration.
 \end{itemize} \\
 \midrule
-\textbf{Pablo Biedma} & 45\% &
+\textbf{Pablo Biedma}\par\texttt{2026380020} & 45\% &
 \begin{itemize}[leftmargin=1.2em, nosep, topsep=0pt]
   \item Distributed write correctness: MySQL XA 2PC coordination, SQLite durable catalog, operation gate, and incremental \texttt{Be-Read} refresh.
   \item Cross-site join aggregate merge hardening, fair paired Q4 benchmark, HDFS manifest SHA-256 auditor, and real outage observer (\texttt{observe\_ha.py}).
-  \item High-speed partitioned bulk loader, Redis~7 caching middleware, telemetry monitoring, and 27-case automated regression test suite.
+  \item High-speed partitioned bulk loader, Redis~7 caching middleware, telemetry monitoring, and automated SQL regression tests and defense materials.
   \item Report technical review, interactive Web Dashboard refinements, and System Operation Manual verification checklist.
 \end{itemize} \\
 \bottomrule
