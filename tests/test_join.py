@@ -73,3 +73,10 @@ class JoinTest(unittest.TestCase):
         result = self.engine.execute_sql(
             "SELECT region, COUNT(*) AS n FROM user GROUP BY region ORDER BY region", enable_cache=False)
         self.assertEqual(result["rows"], [{"region": "Beijing", "n": 1}, {"region": "Hong Kong", "n": 1}])
+
+    def test_replicated_table_count_without_pruning_does_not_double_count(self):
+        # dbms1 holds only science (aid=7); dbms2 holds science + technology (aid=7, 8)
+        self.sites["dbms1"].execute("DELETE FROM article WHERE category='technology'")
+        result = self.engine.execute_sql(
+            "SELECT COUNT(*) AS n FROM article", enable_cache=False, enable_pruning=False)
+        self.assertEqual(result["rows"], [{"n": 2}])

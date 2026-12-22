@@ -1,0 +1,104 @@
+{
+  "verified_at_utc": "2026-12-22T06:44:00Z",
+  "cluster_hosts": {
+    "dc1": "qjh000 (172.31.32.2)",
+    "dc2": "qjh002 (172.31.35.36)"
+  },
+  "mysql_durability": {
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "gtid_mode": "ON",
+    "enforce_gtid_consistency": "ON"
+  },
+  "unit_tests": {
+    "passed": 27,
+    "failed": 0,
+    "duration_sec": 0.293
+  },
+  "hdfs_manifest_audit": {
+    "complete": true,
+    "expected_files": 30496,
+    "by_kind": {
+      "text": 10000,
+      "image": 19987,
+      "video": 509
+    },
+    "matched_existing": 3386,
+    "created_missing": 27110,
+    "failures": 0,
+    "verified_logical_bytes": 16721884904,
+    "verified_logical_gib": 15.57,
+    "physical_replicated_gib": 31.53,
+    "blocks_per_datanode": 30496,
+    "under_replicated_blocks": 0,
+    "missing_blocks": 0,
+    "allow_local_fallback": false
+  },
+  "cross_site_aggregates": {
+    "user_join_read_count": {
+      "rows": [{"n": 1000000}],
+      "ms": 121.68
+    },
+    "user_join_read_group_by_agree": {
+      "rows": [{"flag": 0, "n": 740853}, {"flag": 1, "n": 259147}],
+      "ms": 1061.04
+    },
+    "three_way_science_count": {
+      "rows": [{"n": 449809}],
+      "ms": 682.02
+    },
+    "article_count_pruning_false": {
+      "rows": [{"n": 10000}],
+      "ms": 7.5
+    },
+    "article_count_pruning_true": {
+      "rows": [{"n": 10000}],
+      "ms": 7.88
+    }
+  },
+  "paired_q4_benchmark": {
+    "trials": 10,
+    "rows_verified": 20,
+    "redis_enabled": false,
+    "pruning_enabled": true,
+    "pushdown_enabled": true,
+    "median_http_ms": {
+      "hybrid": 7404.083,
+      "colocated": 7.1837
+    },
+    "hybrid_over_colocated": 1030.678
+  },
+  "xa_timings": {
+    "populate_be_read_sec": 2.34,
+    "be_read_counts": {"dbms1": 4500, "dbms2": 10000},
+    "dml_medians_ms": {
+      "insert_user_1site": 17.31,
+      "insert_article_sci_xa": 47.63,
+      "update_article_sci_xa": 48.05,
+      "insert_read_beread_xa": 44.39,
+      "migrate_user_region_xa": 49.0,
+      "delete_read_beread_xa": 44.45
+    },
+    "scale_out_dbms3_ms": 900.83,
+    "scale_in_dbms3_ms": 1007.91,
+    "rows_migrated": 11022
+  },
+  "high_availability": {
+    "simulated_promotion_dbms1_ms": 38.7,
+    "simulated_failback_dbms1_ms": 1178.94,
+    "real_outage_docker_stop_dbms1": {
+      "first_miss_to_promotion_start_ms": 1536.26,
+      "promotion_ms": 24.83,
+      "first_failed_request_to_verified_read_ms": 2206.24,
+      "verified_beijing_user_count": 5957,
+      "real_gtid_failback_ms": 1185.7
+    }
+  },
+  "final_cluster_parity": {
+    "dbms1": 580779,
+    "dbms1_standby": 580779,
+    "dbms2": 458360,
+    "dbms2_standby": 458360,
+    "dbms3": 0
+  }
+}

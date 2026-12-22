@@ -407,7 +407,7 @@ def generate_figures(res: Dict[str, Any]) -> None:
     # --- Inside DC1 (x=0.45..5.35) ---
     # Row 1: Coordinator + Redis (y=3.68..4.82)
     draw_box(0.45, 3.68, 3.00, 1.14, "Distributed Coordinator (:28080)",
-             "sqlglot AST Optimizer · Partition Pruning\nCo-located / Semi-Join · Heartbeat Failover\nDynamic 11-Fragment Catalog",
+             "sqlglot AST Optimizer · MySQL XA 2PC\nCo-located / Semi-Join · Heartbeat HA\nSQLite Persistent 11-Fragment Catalog",
              fc="#ede9fe", ec="#7c3aed", tc="#4c1d95", title_size=8.6, body_size=7.3)
     draw_box(3.92, 3.68, 1.43, 1.14, "Redis 7 Cache",
              ":26379 (2 GB)\nO(1) Table-Ver\nInvalidation",
@@ -446,12 +446,12 @@ def generate_figures(res: Dict[str, Any]) -> None:
 
     # Row 2: DBMS3 Elastic Expansion Node (y=1.96..3.12)
     draw_box(7.25, 1.96, 4.90, 1.16, "DBMS3 Elastic Expansion Node (:23305)",
-             "Dynamic Scale-Out (+DBMS3: Migration of 4 Fragments / 11,022 Rows in 683 ms)\nGraceful Node Drop (-DBMS3: Drain Back to DBMS2 in 742 ms)",
+             "XA Scale-Out (+DBMS3: 4 Fragments / 11,022 Rows in 901 ms)\nGraceful XA Drain (-DBMS3: Back to DBMS2 in 1,008 ms)",
              fc="#fce7f3", ec="#db2777", tc="#831843", title_size=8.5, body_size=7.3)
 
     # Row 3: HDFS DN2 (y=0.42..1.52)
     draw_box(7.25, 0.42, 4.90, 1.10, "Hadoop HDFS 3.3.6 — DataNode 2 (:29865)",
-             "Cross-host replica · verify file coverage against article.dat\nHost-Networked Direct WebHDFS 307 Redirect Streaming",
+             "30,496 / 30,496 Files SHA-256 Verified · 15.57 GiB (31.53 GiB RF=2)\nHost-Networked Direct WebHDFS 307 Redirect Streaming",
              fc="#ccfbf1", ec="#0d9488", tc="#134e4a", title_size=8.3, body_size=7.3)
 
     # --- Clean, Spacious Inter-DC Links inside x = 5.55 .. 7.05 ---

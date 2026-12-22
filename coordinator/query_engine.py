@@ -430,6 +430,11 @@ class DistributedQueryEngine:
             }
 
         is_agg = self._has_aggregates(ast_copy)
+        # Distributed aggregates cannot sum across overlapping replicated shards.
+        if is_agg and enable_pushdown and not enable_pruning:
+            target_shards, pruned_shards, replica_dedup = self._select_shards_for_table(
+                table, {}, enable_pruning=True
+            )
         limit_node = ast_copy.args.get("limit")
         limit_val = int(limit_node.expression.this) if limit_node and isinstance(limit_node.expression, exp.Literal) else None
         order_node = ast_copy.args.get("order")

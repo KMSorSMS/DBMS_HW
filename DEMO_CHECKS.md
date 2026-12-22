@@ -85,3 +85,17 @@ Start only after the primary has passed a heartbeat. The observer is read-only. 
 Fence the old primary before allowing new writes after a network partition. This design has no automatic external fencing. Confirm GTID histories and probe IDs before failback. If catch-up times out or histories diverge, reconcile the nodes first. The coordinator and NameNode remain single points of failure.
 
 MySQL references for [XA statements](https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html), [XA restrictions](https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html) and [GTID waits](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html).
+
+## Verified Two-Host Run Summary (2026-12-22)
+
+All checks above were executed and verified on `qjh000` (`172.31.32.2`) and `qjh002` (`172.31.35.36`) with `innodb_flush_log_at_trx_commit=1`, `sync_binlog=1`, `DDB_ALLOW_LOCAL_MEDIA=0`, and persistent `ddb_coordinator_state` (full JSON saved in `report/verified_revision_results.json`):
+
+| Check | Result |
+|---|---|
+| Local unit regression suite | **27 / 27 PASS** (including replicated-table `COUNT(*)` with `enable_pruning=False`) |
+| `scripts/media_audit.py --fill-missing` | **30,496 / 30,496 PASS** (`complete=true`, 0 failures, **15.57 GiB** logical / **31.53 GiB** physical $RF=2$, 30,496 blocks per DataNode, 0 missing/under-replicated) |
+| `scripts/smoke_test.py` & `scripts/check_replicas.py` | **PASS** (exact 1,000,000 2-way join count, 4,500/10,000 `Article`/`Be-Read` key parity, atomic dual-copy `Be-Read` refresh, strict `X-Storage-Source: hdfs`) |
+| `scripts/compare_q4.py` (10 alternating trials, Redis OFF) | Hybrid **7,404.1 ms** vs. Co-located **7.18 ms** → **1,030.7×** verified speedup (identical ordered top-20 rows) |
+| XA DML & `Be-Read` rebuild (`flush=1`, `sync_binlog=1`) | Single-site `User` **17.3 ms**; 2-site XA `Article`/`Read`/`User.region` **44.4–49.0 ms**; XA full `Be-Read` rebuild **2.34 s** |
+| XA `+DBMS3` / restart / `-DBMS3` (11,022 rows) | Expand **900.8 ms** → coordinator restart restores SQLite catalog (3-node `COUNT=10,000`) → Drain **1,007.9 ms** |
+| `scripts/observe_ha.py dbms1` (`docker stop ddb-dbms1`) | First miss → promotion start **1,536.3 ms**, promotion **24.8 ms**, first failed read → verified read **2,206.2 ms (2.21 s)**; real GTID failback **1,185.7 ms** |
