@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+import uuid
 from typing import Any, Dict, Iterable, Optional
 
 import redis
@@ -31,6 +32,7 @@ class CacheManager:
         self.misses = 0
         self.invalidations = 0
         self.enabled = True
+        self.epoch = uuid.uuid4().hex
 
     def ping(self) -> bool:
         try:
@@ -53,7 +55,7 @@ class CacheManager:
     def make_key(self, namespace: str, payload: str, tables: Iterable[str]) -> str:
         ver = self._table_versions(tables)
         digest = hashlib.sha256(f"{ver}::{payload}".encode("utf-8")).hexdigest()[:32]
-        return f"ddb:{namespace}:{digest}"
+        return f"ddb:{self.epoch}:{namespace}:{digest}"
 
     def get(self, namespace: str, payload: str, tables: Iterable[str]) -> Optional[Any]:
         if not self.enabled:
@@ -101,7 +103,8 @@ class CacheManager:
             with self._lock:
                 self.invalidations += len(tlist)
         except Exception:
-            pass
+            # Never reuse pre-write answers after a failed invalidation or a restart.
+            self.epoch = uuid.uuid4().hex
 
     def flush_all(self) -> None:
         try:

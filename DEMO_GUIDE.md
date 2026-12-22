@@ -1,5 +1,7 @@
 # 分布式数据库课程项目 — 演示视频拍摄脚本与完整操作指南（DEMO_GUIDE）
 
+> **原版演示说明。** 最新实现请看[演示核对清单](DEMO_CHECKS.md)。约 20 毫秒仅为模拟升主耗时，未计入故障检测。异步复制可能丢失最新写入。Q4 的原始对照组拉取全表。媒体覆盖率需逐文件核实。新版协调器采用 XA，迁移期间请求需等待。
+
 > 本文档面向 **Demo 现场演示 / 演示视频录制（人工录屏或自动化录制工具）**，汇总了课程全部题目要求、系统环境、分镜脚本、具体操作步骤、预期画面效果以及解说字幕要点。
 >
 > **提示**：项目目录下已附带两版完全同步的 **1080p @ 24fps 高清演示视频（2 分 27 秒，极简单行解说 + 浮动数据标签 + 动态光标点击动效 + 6 章节全功能覆盖 F1–F5 与 A1–A4）**：
@@ -21,7 +23,7 @@
 | **Read** (`user_read`) | 1,000,000 | 派生自 `User`（按用户所在地区分片，无副本） | DBMS1: `565,705`；DBMS2: `434,295` |
 | **Be-Read** (`be_read`) | 10,000 | 派生自 `Article`（带副本）：`science` → **DBMS1 & DBMS2**，`technology` → **DBMS2** | DBMS1: `4,500`；DBMS2: `10,000` |
 | **Popular-Rank** | 139 桶 | 按 `temporalGranularity` 分片：`daily` → **DBMS1**，`weekly`/`monthly` → **DBMS2** | DBMS1: `117` (daily)；DBMS2: `22` (17 weekly + 5 monthly) |
-| **非结构化媒体** | 16 GB | 文章正文（`.txt`）、图片（1–3 张 `.jpg`）、视频（5% 含 `.flv`）存入跨机 **Hadoop HDFS**（2 副本） | NameNode (`qjh000`) + DN1 (`qjh000`) + DN2 (`qjh002`) |
+| **非结构化媒体** | 源数据估计 16 GB，须核验 HDFS | 文章正文（`.txt`）、图片（1–3 张 `.jpg`）、视频（5% 含 `.flv`）目标存储为跨机 **Hadoop HDFS**（2 副本） | NameNode (`qjh000`) + DN1 (`qjh000`) + DN2 (`qjh002`) |
 
 ### 1.2 必做功能（F1–F5）与全部可选加分项（A1–A4）
 
@@ -32,7 +34,7 @@
 | **F3** | 计算并填充 `Be-Read` 表 | 两阶段分布式聚合下推（1.66 s），Tab 4 可一键重算 |
 | **F4** | 查询日/周/月 Top-5 热门文章（含图文视频） | Tab 3 Top-5 页面（关联 `Popular-Rank + Be-Read + Article + HDFS`，原生内嵌 HTML5 视频播放） |
 | **F5** | 实时监控 DBMS 状态、数据量/位置、负载 | Tab 1 实时监控面板（5 个 MySQL 节点 + GTID 同步状态 + Redis 命中率 + HDFS JMX + 延迟 P50/P95） |
-| **A1（加分）** | Hot/Cold Standby 容错 | Tab 4 一键模拟 `DBMS1`/`DBMS2` 宕机 → ~20 ms 自动切换跨机 GTID 热备 → 零丢失回切 |
+| **A1（加分）** | Hot/Cold Standby 容错 | Tab 4 模拟升主，单独记录真实故障检测与 GTID 回切 |
 | **A2（加分）** | 动态扩容（新 DBMS 节点加入） | Tab 4 一键加入 `DBMS3`（`qjh002:23305`）并在线迁移 4 个分片共 11,022 行（~683 ms） |
 | **A3（加分）** | 任意优雅下线 DBMS 节点 | Tab 4 一键排空并下线 `DBMS3`，所有数据无损回迁 `DBMS2`（~741 ms） |
 | **A4（加分）** | 跨节点/跨数据中心数据迁移 | 含 `DBMS3` 扩缩容在线迁移 + `UPDATE user SET region=...` 单用户跨分片迁移（连带迁移 `Read`） |
@@ -141,17 +143,17 @@
 
 ---
 
-### Scene 4：加分项 — 跨机热备容错与零丢失回切（约 45 秒）【覆盖 A1】
+### Scene 4：模拟升主与 GTID 回切（约 45 秒）【覆盖 A1】
 
 - **画面位置**：点击顶部导航 **Tab 4: `4. High Availability & Dynamic Scaling`**。
 - **操作步骤**：
   1. 点击红色按钮 **`Simulate DBMS1 Outage (Failover)`**。
-  2. 展示 `Last Operation Result` JSON：`"status": "promoted"`, `"active_node": "dbms1_standby"`, **`"failover_ms": ~20 ms`**。
+  2. 展示 JSON 中的 `mode`、`active_node` 和 `promotion_ms`。模拟时 MySQL 主库继续运行。
   3. 切回 **Tab 1（Monitor）**（或切到 Tab 2 执行一次查询）：
      - 在 Tab 1 看到 `dbms1` 状态变为红色 **`down`**，而 `qjh002` 上的 `dbms1_standby` 变为紫色 **`promoted`** 并接管流量（`FAILOVER -> dbms1_standby`）。
      - （可选）切到 Tab 2 查询 Beijing 用户，依然毫秒级正常返回！
   4. 回到 **Tab 4**，点击绿色按钮 **`Recover & Failback DBMS1`**。
-  5. 等待约 2.2 秒，展示 `"status": "restored"`, `"failback_ms": ~2200 ms`，以及底部 **Cluster Audit & Event Log** 记录的 `FAILOVER` 和 `FAILBACK`（GTID 追平，保证故障期间写入零丢失 RPO = 0）。
+  5. 检查回切结果和 GTID 追平记录。仅说明测试记录是否保留，异步复制仍有数据丢失风险。
 - **解说要点**：
   > 我们配置了跨物理机的 MySQL 8.0 GTID 双向热备。当 `qjh000` 上的 `DBMS1` 发生故障时，系统在约 20 毫秒内自动提升 `qjh002` 上的热备节点接管全部读写；主库恢复后通过 GTID 自动追平并无损回切。
 

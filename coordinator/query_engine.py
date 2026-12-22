@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import time
+from decimal import Decimal
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -14,6 +15,7 @@ from sqlglot import exp
 from coordinator.cache_manager import CacheManager
 from coordinator.cluster_manager import ClusterManager
 from coordinator.config import normalize_region, normalize_table_name
+from coordinator.read_stats import refresh_articles
 from coordinator.schema import PRIMARY_KEYS, TABLE_COLUMNS
 
 
@@ -179,6 +181,7 @@ class DistributedQueryEngine:
         enable_cache: bool = True,
         enable_pruning: bool = True,
         enable_pushdown: bool = True,
+        enable_colocated: bool = True,
     ) -> Dict[str, Any]:
         t_start = time.perf_counter()
         cleaned_sql = _preprocess_sql(sql)
@@ -190,23 +193,25 @@ class DistributedQueryEngine:
             raise ValueError(f"SQL syntax error: {exc}")
         parse_ms = round((time.perf_counter() - t_parse) * 1000, 3)
 
-        if isinstance(ast, exp.Select):
-            res = self._execute_select(
-                ast,
-                raw_sql=cleaned_sql,
-                enable_cache=enable_cache,
-                enable_pruning=enable_pruning,
-                enable_pushdown=enable_pushdown,
-                parse_ms=parse_ms,
-                t_start=t_start,
-            )
-            return res
-        if isinstance(ast, exp.Insert):
-            return self._execute_insert(ast, parse_ms=parse_ms, t_start=t_start)
-        if isinstance(ast, exp.Update):
-            return self._execute_update(ast, parse_ms=parse_ms, t_start=t_start)
-        if isinstance(ast, exp.Delete):
-            return self._execute_delete(ast, parse_ms=parse_ms, t_start=t_start)
+        with self.cluster.tx.gate.access(write=not isinstance(ast, exp.Select)):
+            if isinstance(ast, exp.Select):
+                res = self._execute_select(
+                    ast,
+                    raw_sql=cleaned_sql,
+                    enable_cache=enable_cache,
+                    enable_pruning=enable_pruning,
+                    enable_colocated=enable_colocated,
+                    enable_pushdown=enable_pushdown,
+                    parse_ms=parse_ms,
+                    t_start=t_start,
+                )
+                return res
+            if isinstance(ast, exp.Insert):
+                return self._execute_insert(ast, parse_ms=parse_ms, t_start=t_start)
+            if isinstance(ast, exp.Update):
+                return self._execute_update(ast, parse_ms=parse_ms, t_start=t_start)
+            if isinstance(ast, exp.Delete):
+                return self._execute_delete(ast, parse_ms=parse_ms, t_start=t_start)
 
         raise ValueError(f"Unsupported SQL statement type: {type(ast).__name__}")
 
@@ -319,6 +324,7 @@ class DistributedQueryEngine:
         raw_sql: str,
         enable_cache: bool,
         enable_pruning: bool,
+        enable_colocated: bool,
         enable_pushdown: bool,
         parse_ms: float,
         t_start: float,
@@ -344,7 +350,7 @@ class DistributedQueryEngine:
             raise ValueError("SELECT query must specify at least one table")
 
         # Cache check
-        cache_sig = f"{raw_sql}|p={int(enable_pruning)}|d={int(enable_pushdown)}"
+        cache_sig = f"v2|c={int(enable_colocated)}|{raw_sql}|p={int(enable_pruning)}|d={int(enable_pushdown)}"
         if enable_cache:
             cached = self.cache.get("sql", cache_sig, table_names)
             if cached is not None:
@@ -367,6 +373,7 @@ class DistributedQueryEngine:
                 ast,
                 tables_info=tables_info,
                 enable_pruning=enable_pruning,
+                enable_colocated=enable_colocated,
                 enable_pushdown=enable_pushdown,
                 parse_ms=parse_ms,
                 t_start=t_start,
@@ -461,7 +468,6 @@ class DistributedQueryEngine:
         if is_agg and enable_pushdown:
             return self._exec_distributed_aggregation(
                 ast_copy,
-                table=table,
                 target_shards=target_shards,
                 pruned_shards=pruned_shards,
                 replica_dedup=replica_dedup,
@@ -547,7 +553,6 @@ class DistributedQueryEngine:
     def _exec_distributed_aggregation(
         self,
         ast: exp.Select,
-        table: str,
         target_shards: List[str],
         pruned_shards: List[str],
         replica_dedup: bool,
@@ -556,41 +561,50 @@ class DistributedQueryEngine:
         t_start: float,
     ) -> Dict[str, Any]:
         """Two-phase distributed aggregation: push partial GROUP BY + aggregates to shards, merge at Coordinator."""
-        # If table is replicated across multiple shards, ensure disjoint category filtering per shard
-        group_node = ast.args.get("group")
-        group_cols = [e.sql(dialect="mysql").strip("`") for e in (group_node.expressions if group_node else [])]
-
-        # Build partial query: rewrite AVG(x) -> SUM(x), COUNT(x)
+        # Name grouping keys independently of the projection. A query can group by
+        # a hidden column or by two columns and return only one of them.
+        if any(ast.args.get(k) for k in ("having", "distinct", "qualify")) or ast.find(exp.Window, exp.Distinct):
+            raise ValueError("Distributed aggregates do not support HAVING, DISTINCT or windows")
+        group = ast.args.get("group")
+        if group and any(group.args.get(k) for k in ("rollup", "cube", "grouping_sets")):
+            raise ValueError("Distributed GROUP BY requires simple keys")
         partial_ast = ast.copy()
-        partial_ast.set("limit", None)
-        partial_ast.set("order", None)
+        for clause in ("limit", "offset", "order"):
+            partial_ast.set(clause, None)
+        expressions = [s.this if isinstance(s, exp.Alias) else s for s in ast.expressions]
+        cols = [s.alias or (e.name if isinstance(e, exp.Column) else e.sql(dialect="mysql"))
+                for s, e in zip(ast.expressions, expressions)]
+        if len(set(cols)) != len(cols):
+            raise ValueError("Give aggregate output columns distinct aliases")
 
-        agg_specs: List[Tuple[str, str, str]] = []  # (alias, func_name, col_expr)
-        new_selects: List[exp.Expression] = []
-        for idx, sel in enumerate(partial_ast.expressions):
-            alias_name = sel.alias or sel.sql(dialect="mysql")
-            inner = sel.this if isinstance(sel, exp.Alias) else sel
-            if isinstance(inner, exp.Count):
-                agg_specs.append((alias_name, "COUNT", alias_name))
-                new_selects.append(exp.alias_(inner.copy(), f"__agg_{idx}"))
-            elif isinstance(inner, exp.Sum):
-                agg_specs.append((alias_name, "SUM", alias_name))
-                new_selects.append(exp.alias_(inner.copy(), f"__agg_{idx}"))
-            elif isinstance(inner, exp.Min):
-                agg_specs.append((alias_name, "MIN", alias_name))
-                new_selects.append(exp.alias_(inner.copy(), f"__agg_{idx}"))
-            elif isinstance(inner, exp.Max):
-                agg_specs.append((alias_name, "MAX", alias_name))
-                new_selects.append(exp.alias_(inner.copy(), f"__agg_{idx}"))
-            elif isinstance(inner, exp.Avg):
-                agg_specs.append((alias_name, "AVG", alias_name))
-                new_selects.append(exp.alias_(exp.Sum(this=inner.this.copy()), f"__agg_{idx}_sum"))
-                new_selects.append(exp.alias_(exp.Count(this=inner.this.copy()), f"__agg_{idx}_cnt"))
+        def resolve(e):
+            if isinstance(e, exp.Literal) and e.is_int and 1 <= int(e.this) <= len(cols):
+                return expressions[int(e.this) - 1]
+            if isinstance(e, exp.Column) and not e.table and e.name in cols:
+                return expressions[cols.index(e.name)]
+            return e
+
+        keys = [resolve(e) for e in (group.expressions if group else [])]
+        if any(not isinstance(e, exp.Column) for e in keys):
+            raise ValueError("Distributed GROUP BY requires column keys")
+        if group:
+            partial_ast.set("group", exp.Group(expressions=[e.copy() for e in keys]))
+        selects = [exp.alias_(key.copy(), f"__key{i}") for i, key in enumerate(keys)]
+        specs = []
+        for i, e in enumerate(expressions):
+            alias = f"__agg{i}"
+            if isinstance(e, (exp.Count, exp.Sum, exp.Min, exp.Max, exp.Avg)):
+                if isinstance(e, exp.Avg):
+                    selects.append(exp.alias_(exp.Sum(this=e.this.copy()), alias))
+                    selects.append(exp.alias_(exp.Count(this=e.this.copy()), alias + "_n"))
+                else:
+                    selects.append(exp.alias_(e.copy(), alias))
+                specs.append((e.key, alias))
+            elif e in keys:
+                specs.append(("key", f"__key{keys.index(e)}"))
             else:
-                agg_specs.append((alias_name, "GROUP", alias_name))
-                new_selects.append(exp.alias_(inner.copy(), f"__grp_{idx}"))
-
-        partial_ast.set("expressions", new_selects)
+                raise ValueError("Select GROUP BY keys or simple COUNT, SUM, MIN, MAX or AVG")
+        partial_ast.set("expressions", selects)
         partial_sql = partial_ast.sql(dialect="mysql")
 
         t_db = time.perf_counter()
@@ -600,65 +614,46 @@ class DistributedQueryEngine:
         db_ms = round((time.perf_counter() - t_db) * 1000, 3)
 
         t_merge = time.perf_counter()
-        groups: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
+        groups = defaultdict(list)
         for rows in partials:
-            for r in rows:
-                gkey = tuple(r.get(f"__grp_{idx}") for idx, (_, fn, _) in enumerate(agg_specs) if fn == "GROUP")
-                if gkey not in groups:
-                    acc: Dict[str, Any] = {}
-                    for idx, (aname, fn, _) in enumerate(agg_specs):
-                        if fn == "GROUP":
-                            acc[aname] = r.get(f"__grp_{idx}")
-                        elif fn in ("COUNT", "SUM"):
-                            acc[aname] = float(r.get(f"__agg_{idx}") or 0)
-                        elif fn in ("MIN", "MAX"):
-                            acc[aname] = r.get(f"__agg_{idx}")
-                        elif fn == "AVG":
-                            acc[f"{aname}__s"] = float(r.get(f"__agg_{idx}_sum") or 0)
-                            acc[f"{aname}__c"] = int(r.get(f"__agg_{idx}_cnt") or 0)
-                    groups[gkey] = acc
-                else:
-                    acc = groups[gkey]
-                    for idx, (aname, fn, _) in enumerate(agg_specs):
-                        if fn in ("COUNT", "SUM"):
-                            acc[aname] += float(r.get(f"__agg_{idx}") or 0)
-                        elif fn == "MIN":
-                            v = r.get(f"__agg_{idx}")
-                            if v is not None and (acc[aname] is None or v < acc[aname]):
-                                acc[aname] = v
-                        elif fn == "MAX":
-                            v = r.get(f"__agg_{idx}")
-                            if v is not None and (acc[aname] is None or v > acc[aname]):
-                                acc[aname] = v
-                        elif fn == "AVG":
-                            acc[f"{aname}__s"] += float(r.get(f"__agg_{idx}_sum") or 0)
-                            acc[f"{aname}__c"] += int(r.get(f"__agg_{idx}_cnt") or 0)
+            for row in rows:
+                key = tuple(row[f"__key{i}"] for i in range(len(keys)))
+                groups[key].append(row)
 
-        out_rows: List[Dict[str, Any]] = []
-        for acc in groups.values():
-            row_out: Dict[str, Any] = {}
-            for aname, fn, _ in agg_specs:
-                if fn == "COUNT":
-                    row_out[aname] = int(acc[aname])
-                elif fn == "SUM":
-                    v = acc[aname]
-                    row_out[aname] = int(v) if float(v).is_integer() else round(v, 4)
-                elif fn == "AVG":
-                    c = acc[f"{aname}__c"]
-                    row_out[aname] = round(acc[f"{aname}__s"] / c, 4) if c > 0 else None
+        out_rows = []
+        for rows in groups.values():
+            result = {}
+            for name, (fn, alias) in zip(cols, specs):
+                values = [r[alias] for r in rows if r[alias] is not None]
+                if fn == "key":
+                    value = rows[0][alias]
+                elif fn == "count":
+                    value = sum(values)
+                elif not values:
+                    value = None
+                elif fn == "avg":
+                    n = sum(r[alias + "_n"] for r in rows)
+                    value = round(sum(values) / n, 4) if n else None
                 else:
-                    row_out[aname] = acc[aname]
-            out_rows.append(row_out)
+                    value = {"sum": sum, "min": min, "max": max}[fn](values)
+                if isinstance(value, Decimal):
+                    value = int(value) if value == value.to_integral_value() else float(value)
+                result[name] = value
+            out_rows.append(result)
 
-        order_node = ast.args.get("order")
-        if order_node is not None and out_rows:
-            out_rows = self._sort_rows(out_rows, order_node)
-        limit_node = ast.args.get("limit")
-        if limit_node and isinstance(limit_node.expression, exp.Literal):
-            out_rows = out_rows[: int(limit_node.expression.this)]
+        order = ast.args.get("order")
+        if order:
+            for term in reversed(order.expressions):
+                expr = resolve(term.this)
+                if expr not in expressions:
+                    raise ValueError("Distributed ORDER BY requires a projected column or aggregate")
+                name = cols[expressions.index(expr)]
+                # MySQL sorts NULL before non-NULL in ascending order.
+                out_rows.sort(key=lambda r: (r[name] is not None, r[name]), reverse=bool(term.args.get("desc")))
+        skip = int(ast.args["offset"].expression.this) if ast.args.get("offset") else 0
+        take = int(ast.args["limit"].expression.this) if ast.args.get("limit") else None
+        out_rows = out_rows[skip:None if take is None else skip + take]
         merge_ms = round((time.perf_counter() - t_merge) * 1000, 3)
-
-        cols = [aname for aname, _, _ in agg_specs]
         return {
             "type": "SELECT",
             "columns": cols,
@@ -666,7 +661,7 @@ class DistributedQueryEngine:
             "row_count": len(out_rows),
             "plan": {
                 "strategy": "TWO_PHASE_AGGREGATION_PUSHDOWN",
-                "tables": [table],
+                "tables": [normalize_table_name(t.name) for t in ast.find_all(exp.Table)],
                 "target_shards": target_shards,
                 "pruned_shards": pruned_shards,
                 "pushed_sql": {s: partial_sql for s in target_shards},
@@ -723,6 +718,7 @@ class DistributedQueryEngine:
         ast: exp.Select,
         tables_info: List[Tuple[str, str]],
         enable_pruning: bool,
+        enable_colocated: bool,
         enable_pushdown: bool,
         parse_ms: float,
         t_start: float,
@@ -746,35 +742,21 @@ class DistributedQueryEngine:
         order_node = ast_copy.args.get("order")
 
         # Fast Path 1: Fully Co-located Local Join Pushdown (Zero Cross-Node Shuffle!)
-        if enable_pushdown and enable_pruning:
+        if enable_pushdown and enable_pruning and enable_colocated:
             is_coloc, coloc_shards, strat_name = self._is_colocated_join(table_set, eq_preds)
             if is_coloc and coloc_shards:
                 plan_ms = round((time.perf_counter() - t_plan) * 1000, 3)
                 all_shards = list(dict.fromkeys(s for t in table_set for s in self.cluster.get_owners_for_table(t)))
                 pruned = [s for s in all_shards if s not in coloc_shards]
 
-                # Handle aggregate over co-located join (e.g. SELECT COUNT(*) FROM user JOIN user_read ...)
-                if self._has_aggregates(ast_copy) and len(coloc_shards) == 1:
-                    sql_str = ast_copy.sql(dialect="mysql")
-                    t_db = time.perf_counter()
-                    rows = self.cluster.execute_on_shard(coloc_shards[0], sql_str)
-                    db_ms = round((time.perf_counter() - t_db) * 1000, 3)
-                    return {
-                        "type": "SELECT",
-                        "columns": list(rows[0].keys()) if rows else [],
-                        "rows": rows,
-                        "row_count": len(rows),
-                        "plan": {
-                            "strategy": strat_name,
-                            "tables": list(table_set),
-                            "target_shards": coloc_shards,
-                            "pruned_shards": pruned,
-                            "pushed_sql": {coloc_shards[0]: sql_str},
-                            "cache_hit": False,
-                            "optimizations": {"pruning": enable_pruning, "pushdown": enable_pushdown, "colocated_join": True},
-                        },
-                        "timing_ms": {"parse_ms": parse_ms, "plan_ms": plan_ms, "db_ms": db_ms, "merge_ms": 0.0, "total_ms": round((time.perf_counter() - t_start) * 1000, 3)},
-                    }
+                if self._has_aggregates(ast_copy) and len(coloc_shards) > 1:
+                    result = self._exec_distributed_aggregation(
+                        ast_copy, coloc_shards, pruned,
+                        "article" in table_set, parse_ms, plan_ms, t_start,
+                    )
+                    result["plan"]["optimizations"]["colocated_join"] = True
+                    result["plan"]["join_strategy"] = strat_name
+                    return result
 
                 sql_str = ast_copy.sql(dialect="mysql")
                 t_db = time.perf_counter()
@@ -812,6 +794,9 @@ class DistributedQueryEngine:
                         "total_ms": round((time.perf_counter() - t_start) * 1000, 3),
                     },
                 }
+
+        if self._has_aggregates(ast_copy):
+            raise ValueError("Aggregate joins require a co-located plan and pushdown")
 
         # Fast Path 2: Hybrid Co-located Pushdown + Semi-Join / Broadcast Hash Join
         # For (user ⋈ user_read) ⋈ article (and optionally be_read) across both Beijing & Hong Kong!
@@ -985,8 +970,10 @@ class DistributedQueryEngine:
                         if k in ur:
                             combined[f"{al}.{k}"] = ur[k]
                 elif t == "user_read":
+                    combined[f"{al}.id"] = ur["read_id"]
+                    combined[f"{al}.timestamp"] = ur["read_timestamp"]
                     for k in TABLE_COLUMNS["user_read"]:
-                        if k in ur:
+                        if k in ur and k not in ("id", "timestamp"):
                             combined[f"{al}.{k}"] = ur[k]
                 elif t == "article":
                     for k in TABLE_COLUMNS["article"]:
@@ -1237,12 +1224,44 @@ class DistributedQueryEngine:
     # Distributed DML: INSERT / UPDATE / DELETE
     # ------------------------------------------------------------------
 
+    def _participants(self, table, targets):
+        if table == "user_read":
+            return self.cluster.get_owners_for_table("user_read") + self.cluster.get_owners_for_table("be_read")
+        return targets
+
+    def _mutate(self, table, ast, targets):
+        if not targets:
+            return {}
+        sql = ast.sql(dialect="mysql")
+        counts, aids = {}, set()
+        with self.cluster.tx.write(self._participants(table, targets)) as cursors:
+            for site in targets:
+                cur = cursors[site]
+                if table == "user_read":
+                    if ast.args.get("limit") or ast.this.alias or ast.this.args.get("joins"):
+                        raise ValueError("Use a simple Read UPDATE or DELETE with a WHERE predicate")
+                    where = ast.args.get("where")
+                    predicate = where.sql(dialect="mysql") if where else ""
+                    cur.execute(f"SELECT aid FROM user_read {predicate} FOR UPDATE")
+                    aids.update(str(r["aid"]) for r in cur.fetchall())
+                cur.execute(sql)
+                counts[site] = cur.rowcount
+            refresh_articles(self.cluster, cursors, aids)
+        if table == "user":
+            self.cluster.uid_region_map.clear()
+        elif table == "article" and isinstance(ast, exp.Delete):
+            self.cluster.aid_category_map.clear()
+        return counts
+
     def _execute_insert(self, ast: exp.Insert, parse_ms: float, t_start: float) -> Dict[str, Any]:
         t_plan = time.perf_counter()
         schema_node = ast.this
         if isinstance(schema_node, exp.Schema):
             table = normalize_table_name(schema_node.this.name)
-            cols = [c.name for c in schema_node.expressions]
+            canonical = {c.lower(): c for c in TABLE_COLUMNS.get(table, [])}
+            if any(c.name.lower() not in canonical for c in schema_node.expressions):
+                raise ValueError("Unknown INSERT column")
+            cols = [canonical[c.name.lower()] for c in schema_node.expressions]
         else:
             table = normalize_table_name(schema_node.name)
             cols = list(TABLE_COLUMNS[table])
@@ -1269,20 +1288,33 @@ class DistributedQueryEngine:
         plan_ms = round((time.perf_counter() - t_plan) * 1000, 3)
         col_list = ", ".join(f"`{c}`" for c in cols)
         ph = ", ".join(["%s"] * len(cols))
-        sql = f"REPLACE INTO `{table}` ({col_list}) VALUES ({ph})"
-
+        sql = f"INSERT INTO `{table}` ({col_list}) VALUES ({ph})"
         t_db = time.perf_counter()
-        affected = 0
-        with ThreadPoolExecutor(max_workers=max(1, len(shard_batches))) as pool:
-            futs = {s: pool.submit(self.cluster.executemany_on_shard, s, sql, batch) for s, batch in shard_batches.items()}
-            shard_counts = {}
-            for s, fut in futs.items():
-                cnt = fut.result()
-                shard_counts[s] = len(shard_batches[s])
-                affected += len(shard_batches[s])
+        shard_counts = {s: len(batch) for s, batch in shard_batches.items()}
+        with self.cluster.tx.write(self._participants(table, shard_counts)) as cursors:
+            if table == "user_read":
+                ids = tuple(str(r["id"]) for r in records)
+                if len(ids) != len(set(ids)):
+                    raise ValueError("Duplicate Read ID")
+                marks = ",".join(["%s"] * len(ids))
+                for site in self.cluster.get_owners_for_table(table):
+                    cur = cursors[site]
+                    cur.execute(f"SELECT id FROM user_read WHERE id IN ({marks}) FOR UPDATE", ids)
+                    if cur.fetchone():
+                        raise ValueError("Read ID already exists")
+            for site, batch in shard_batches.items():
+                cursors[site].executemany(sql, batch)
+            if table == "user_read":
+                refresh_articles(self.cluster, cursors, {str(r["aid"]) for r in records})
+        # Never publish a route for an aborted transaction.
+        if table == "user":
+            self.cluster.uid_region_map.update({str(r["uid"]): r["region"] for r in records})
+        elif table == "article":
+            self.cluster.aid_category_map.update({str(r["aid"]): r["category"] for r in records})
         db_ms = round((time.perf_counter() - t_db) * 1000, 3)
 
-        self.cache.invalidate_tables([table])
+        invalidated = [table, "be_read"] if table == "user_read" else [table]
+        self.cache.invalidate_tables(invalidated)
         return {
             "type": "INSERT",
             "table": table,
@@ -1292,7 +1324,7 @@ class DistributedQueryEngine:
                 "strategy": "SHARDED_REPLICA_INSERT",
                 "tables": [table],
                 "target_shards": list(shard_batches.keys()),
-                "cache_invalidated": [table],
+                "cache_invalidated": invalidated,
             },
             "timing_ms": {
                 "parse_ms": parse_ms,
@@ -1306,22 +1338,24 @@ class DistributedQueryEngine:
         if table == "user":
             reg = normalize_region(str(rec.get("region", "Beijing")))
             rec["region"] = reg
-            if "uid" in rec:
-                self.cluster.uid_region_map[str(rec["uid"])] = reg
+            if reg not in ("Beijing", "Hong Kong"):
+                raise ValueError("Unknown region")
             fid = "user_beijing" if reg == "Beijing" else "user_hongkong"
             return self.cluster.get_owners_for_fragment(fid)
 
         if table == "article":
             cat = str(rec.get("category", "technology")).strip().lower()
             rec["category"] = cat
-            if "aid" in rec:
-                self.cluster.aid_category_map[str(rec["aid"])] = cat
+            if cat not in ("science", "technology"):
+                raise ValueError("Unknown category")
             fid = "article_science" if cat == "science" else "article_technology"
             return self.cluster.get_owners_for_fragment(fid)
 
         if table == "user_read":
             uid = str(rec.get("uid", ""))
-            reg = self.cluster.get_user_region(uid) or "Beijing"
+            reg = self.cluster.get_user_region(uid)
+            if reg is None:
+                raise ValueError(f"Unknown user {uid}")
             fid = "read_beijing" if reg == "Beijing" else "read_hongkong"
             return self.cluster.get_owners_for_fragment(fid)
 
@@ -1351,6 +1385,12 @@ class DistributedQueryEngine:
             if isinstance(eq, exp.EQ) and isinstance(eq.left, exp.Column):
                 set_map[eq.left.name.lower()] = _eval_literal(eq.right)
 
+        fixed = {"user": {"uid"}, "user_read": {"id", "uid", "aid"},
+                 "article": {"aid", "category"}, "be_read": {"aid"}}
+        if fixed.get(table, set()).intersection(set_map):
+            raise ValueError("Changing identity or partition keys requires a separate migration")
+        if table == "user" and "region" in set_map and where_expr is None:
+            raise ValueError("Use a WHERE predicate for region migration")
         # Handle cross-shard row migration if user.region is updated!
         if table == "user" and "region" in set_map and where_expr is not None:
             new_region = normalize_region(str(set_map["region"]))
@@ -1385,24 +1425,12 @@ class DistributedQueryEngine:
             target_shards, _, _ = self._select_shards_for_table(table, eq_preds, enable_pruning=True)
 
         plan_ms = round((time.perf_counter() - t_plan) * 1000, 3)
-        sql = ast.sql(dialect="mysql")
         t_db = time.perf_counter()
-
-        def _exec_upd(s: str) -> int:
-            conn = self.cluster.get_connection(s)
-            try:
-                with conn.cursor() as cur:
-                    cur.execute(sql)
-                    return cur.rowcount
-            finally:
-                conn.close()
-
-        with ThreadPoolExecutor(max_workers=max(1, len(target_shards))) as pool:
-            futs = {s: pool.submit(_exec_upd, s) for s in target_shards}
-            shard_affected = {s: fut.result() for s, fut in futs.items()}
+        shard_affected = self._mutate(table, ast, target_shards)
         db_ms = round((time.perf_counter() - t_db) * 1000, 3)
 
-        self.cache.invalidate_tables([table])
+        invalidated = [table, "be_read"] if table == "user_read" else [table]
+        self.cache.invalidate_tables(invalidated)
         return {
             "type": "UPDATE",
             "table": table,
@@ -1412,7 +1440,7 @@ class DistributedQueryEngine:
                 "strategy": "DISTRIBUTED_REPLICA_AWARE_UPDATE",
                 "tables": [table],
                 "target_shards": target_shards,
-                "cache_invalidated": [table],
+                "cache_invalidated": invalidated,
             },
             "timing_ms": {
                 "parse_ms": parse_ms,
@@ -1446,39 +1474,37 @@ class DistributedQueryEngine:
         migrated_users = 0
         migrated_reads = 0
 
-        for src_shard in self.cluster.get_owners_for_table("user"):
-            rows = self.cluster.execute_on_shard(src_shard, f"SELECT * FROM `user` {where_sql}")
-            for r in rows:
-                for k, v in set_map.items():
-                    for col in TABLE_COLUMNS["user"]:
-                        if col.lower() == k:
-                            r[col] = new_region if col == "region" else v
-                cols = TABLE_COLUMNS["user"]
-                col_list = ", ".join(f"`{c}`" for c in cols)
-                ph = ", ".join(["%s"] * len(cols))
-                self.cluster.execute_on_shard(
-                    target_user_shard,
-                    f"REPLACE INTO `user` ({col_list}) VALUES ({ph})",
-                    tuple(r[c] for c in cols),
-                    fetch=False,
-                )
-                self.cluster.uid_region_map[str(r["uid"])] = new_region
-                if src_shard != target_user_shard:
-                    self.cluster.execute_on_shard(src_shard, "DELETE FROM `user` WHERE uid = %s", (r["uid"],), fetch=False)
-                    # Migrate derived Read rows for this user
-                    r_rows = self.cluster.execute_on_shard(src_shard, "SELECT * FROM `user_read` WHERE uid = %s", (r["uid"],))
-                    if r_rows:
-                        rcols = TABLE_COLUMNS["user_read"]
-                        rcl = ", ".join(f"`{c}`" for c in rcols)
-                        rph = ", ".join(["%s"] * len(rcols))
-                        self.cluster.executemany_on_shard(
-                            target_read_shard,
-                            f"REPLACE INTO `user_read` ({rcl}) VALUES ({rph})",
-                            [tuple(rr[c] for c in rcols) for rr in r_rows],
-                        )
-                        self.cluster.execute_on_shard(src_shard, "DELETE FROM `user_read` WHERE uid = %s", (r["uid"],), fetch=False)
-                        migrated_reads += len(r_rows)
-                migrated_users += 1
+        if new_region not in ("Beijing", "Hong Kong") or set(set_map) != {"region"}:
+            raise ValueError("Use a separate UPDATE for other fields and a valid region")
+        sites = self.cluster.get_owners_for_table("user")
+        moved = []
+        with self.cluster.tx.write(sites) as cursors:
+            for site in sites:
+                if site == target_user_shard:
+                    continue
+                src = cursors[site]
+                src.execute(f"SELECT * FROM `user` {where_sql} FOR UPDATE")
+                for user in src.fetchall():
+                    uid = user["uid"]
+                    user["region"] = new_region
+                    src.execute("SELECT * FROM user_read WHERE uid=%s FOR UPDATE", (uid,))
+                    reads = src.fetchall()
+                    for name, target, rows in (("user", target_user_shard, [user]),
+                                              ("user_read", target_read_shard, reads)):
+                        if not rows:
+                            continue
+                        cols = TABLE_COLUMNS[name]
+                        names = ",".join(f"`{c}`" for c in cols)
+                        marks = ",".join(["%s"] * len(cols))
+                        cursors[target].executemany(
+                            f"INSERT INTO `{name}` ({names}) VALUES ({marks})",
+                            [tuple(row[c] for c in cols) for row in rows])
+                    src.execute("DELETE FROM user_read WHERE uid=%s", (uid,))
+                    src.execute("DELETE FROM `user` WHERE uid=%s", (uid,))
+                    moved.append(str(uid))
+                    migrated_reads += len(reads)
+        migrated_users = len(moved)
+        self.cluster.uid_region_map.update(dict.fromkeys(moved, new_region))
 
         db_ms = round((time.perf_counter() - t_db) * 1000, 3)
         self.cache.invalidate_tables(["user", "user_read"])
@@ -1516,24 +1542,12 @@ class DistributedQueryEngine:
             target_shards, _, _ = self._select_shards_for_table(table, eq_preds, enable_pruning=True)
 
         plan_ms = round((time.perf_counter() - t_plan) * 1000, 3)
-        sql = ast.sql(dialect="mysql")
         t_db = time.perf_counter()
-
-        def _exec_del(s: str) -> int:
-            conn = self.cluster.get_connection(s)
-            try:
-                with conn.cursor() as cur:
-                    cur.execute(sql)
-                    return cur.rowcount
-            finally:
-                conn.close()
-
-        with ThreadPoolExecutor(max_workers=max(1, len(target_shards))) as pool:
-            futs = {s: pool.submit(_exec_del, s) for s in target_shards}
-            shard_affected = {s: fut.result() for s, fut in futs.items()}
+        shard_affected = self._mutate(table, ast, target_shards)
         db_ms = round((time.perf_counter() - t_db) * 1000, 3)
 
-        self.cache.invalidate_tables([table])
+        invalidated = [table, "be_read"] if table == "user_read" else [table]
+        self.cache.invalidate_tables(invalidated)
         return {
             "type": "DELETE",
             "table": table,
@@ -1543,7 +1557,7 @@ class DistributedQueryEngine:
                 "strategy": "DISTRIBUTED_DELETE",
                 "tables": [table],
                 "target_shards": target_shards,
-                "cache_invalidated": [table],
+                "cache_invalidated": invalidated,
             },
             "timing_ms": {
                 "parse_ms": parse_ms,

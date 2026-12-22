@@ -1,0 +1,87 @@
+# Demo checks and interpretation
+
+Run from the repository root. The existing slides, recordings, handoff guides and benchmark JSON describe the original build. Use the revised report and this checklist when answering questions about the new paths.
+
+## What the original run measured
+
+| Question | Evidence and scope |
+|---|---|
+| How much media was stored? | The NameNode reported 3,374 blocks and 3,594.64 MiB of physical usage across two DataNodes. Each node used about 1,797 MiB. The source size estimate of 16 GB is unverified. Check each path against the manifest. |
+| What took 20 ms? | After a simulated event, promotion took a median 20.44 ms for DBMS1 and 19.58 ms for DBMS2. The MySQL primary continued running. Heartbeat detection was excluded. |
+| What does 20,538× mean? | The original Q4 took 69,481.47 ms with full-table retrieval into Python and 3.38 ms with local joins. That ablation disabled several optimisations together. Use the paired test below to compare two pushed plans. |
+| Why check Be-Read? | The result file reports 10,001 derived rows for 10,000 articles. Compare keys in both directions and verify a new event on both science copies. |
+| Can recent writes be lost? | Yes. A primary may fail before its asynchronous standby receives a commit. A successful probe after failback establishes survival of that record only. |
+
+## Before deployment
+
+Use a disposable test deployment for the smoke and failure tests. The full benchmark reloads tables, changes active nodes and moves data. Keep the original JSON and write new results separately.
+
+1. Before upgrading an existing cluster, verify both primaries are active and DBMS3 is drained. The old catalog was in memory. A new state volume starts with the default placement. If the physical data is elsewhere, reconcile placement first.
+2. Rebuild the coordinator image from the project root with the existing Compose definition. The Dockerfile includes the scripts. Check the host bind mounts for the coordinator, web directory and generator data. Apply the MySQL configuration on a test cluster. The patch changes redo flushing to every commit and enables binary log sync on every commit.
+3. Use one coordinator process and one durable volume at `DDB_STATE_DIR`. Keep that volume with its matching databases. All application writes must pass through this coordinator. The operation gate permits parallel reads and serialises writes, analytics rebuilds, promotions and migrations. Requests wait during a move. External writers and multiple coordinators are outside this protocol.
+4. Use MySQL 8.0 with InnoDB, row binlogs and GTID. The coordinator account needs XA recovery access and permission to create the receipt table. Start with a clean structured load followed by a Be-Read and Popular-Rank rebuild. Bulk import remains a maintenance task with independent loads. Rerun an interrupted load before resuming traffic.
+
+## Checks before presenting
+
+### Local regression tests
+
+Install the coordinator requirements in a virtual environment. The tests use SQLite sites and test doubles for the MySQL XA protocol, GTID responses and WebHDFS. They send no traffic to the deployment.
+
+```bash
+python3 -m pip install -r docker/coordinator/requirements.txt
+python3 -m unittest discover -s tests -v
+```
+
+### Media coverage
+
+The supplied article.dat references 10,000 texts, 19,987 images and 509 videos. The audit reads the mounted originals and WebHDFS directly, never the media proxy. It compares content digests and fails on missing local files, mismatches, access errors or absent remote files. Each full pass reads the corpus, so allow time before the demo.
+
+```bash
+docker exec ddb-coordinator python3 -m scripts.media_audit --manifest-only
+docker exec ddb-coordinator python3 -m scripts.media_audit > media-before.json
+# Optional repair creates only paths that returned HTTP 404. Existing files are preserved.
+docker exec ddb-coordinator python3 -m scripts.media_audit --fill-missing > media-fill.json
+docker exec ddb-coordinator python3 -m scripts.media_audit > media-after.json
+```
+
+Require `complete=true`, 30,496 matches for this manifest and zero failures on the last pass. Report `verified_bytes` separately from physical replicated bytes. Check replica health separately on HDFS. Strict reads are the default. Setting `DDB_ALLOW_LOCAL_MEDIA=1` permits only missing-file fallback, with a log warning and a `local_fallback` source. Check the individual HTTP `X-Storage-Source` header for images and videos. The card badge describes its text preview only.
+
+### SQL correctness and timing
+
+```sql
+SELECT COUNT(*) AS n FROM user u JOIN user_read r ON u.uid=r.uid;
+SELECT r.agreeOrNot AS flag, COUNT(*) AS n
+FROM user u JOIN user_read r ON u.uid=r.uid
+GROUP BY r.agreeOrNot ORDER BY n DESC;
+```
+
+On the clean million-read fixture, require one total of 1,000,000. Each flag appears once and group counts sum to the same total. Distributed aggregation handles simple group columns with COUNT, SUM, MIN, MAX and weighted AVG on co-located joins. Unsupported distributed DISTINCT, HAVING, window and non-local join aggregates return an error.
+
+```bash
+docker exec ddb-coordinator python3 -m scripts.compare_q4 > q4-paired.json
+docker exec ddb-coordinator python3 -m scripts.check_replicas
+```
+
+The paired benchmark warms both plans, alternates their order for ten trials, disables Redis, and verifies 20 identical rows sorted by read ID. The hybrid plan pushes the User–Read join and filters to MySQL and completes the article join in Python. The other plan pushes the three-way join to both sites. Report both HTTP medians. The extra ordering makes this a separate experiment from the original Q4.
+
+The replica check reads the physical copies directly on a quiet cluster. It inserts a unique probe event via the coordinator, checks both replicas and deletes the probe. A read insert is insert-only. Duplicate read IDs are rejected. Updates to identity and partition keys are restricted. Use a separate region-only update for user moves. Recompute Popular-Rank explicitly after workload changes.
+
+### Transaction recovery and migration
+
+For multi-site DML the coordinator prepares the branches and persists its decision before committing. A failure before the decision rolls back. An uncertain commit blocks new work until restart. Recovery checks server UUIDs, matches only the journalled transaction in XA RECOVER, and verifies a receipt inside each branch. The receipt table grows by one small row per participating transaction. Keep it intact for recovery.
+
+On a disposable cluster, interrupt the coordinator after prepare and again after the commit decision in separate trials. Restart it with the same volume and participants. Verify both copies agree and inspect XA RECOVER for unresolved branches. If recovery refuses to start, restore the original participants and inspect the decision and receipts before retrying. Never delete the journal or guess a commit outcome.
+
+Expand to DBMS3 while issuing a technology insert. Verify exactly one copy on DBMS3, restart the coordinator and confirm the same owner in `/api/topology`. Drain DBMS3 and recheck the row on DBMS2. Compare primary keys in both directions. Keep the technology Article and Be-Read fragments together. This implementation supports DBMS2–DBMS3 moves for that pair and weekly/monthly rankings. It pauses queries during the transfer.
+
+### Real failure exercise
+
+```bash
+docker exec ddb-coordinator python3 -m scripts.observe_ha dbms1
+```
+
+Start only after the primary has passed a heartbeat. The observer is read-only. In an isolated lab, independently stop the DBMS1 MySQL process while keeping the coordinator running. The observer rejects manual and simulated changes. Record the external stop timestamp separately. Two missed sweeps with a 1.5 s wait between sweeps trigger a confirmation probe. Timing depends on probe phase, connection timeouts and contention. The observer reports the first failed request to a verified read, if it saw a failure, and the interval from the first missed probe to promotion start. Neither is a bound on full outage duration.
+
+Fence the old primary before allowing new writes after a network partition. This design has no automatic external fencing. Confirm GTID histories and probe IDs before failback. If catch-up times out or histories diverge, reconcile the nodes first. The coordinator and NameNode remain single points of failure.
+
+MySQL references for [XA statements](https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html), [XA restrictions](https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html) and [GTID waits](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html).

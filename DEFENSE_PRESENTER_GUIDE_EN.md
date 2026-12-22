@@ -1,7 +1,9 @@
 # Distributed Database Systems (DDBS) — Defense Handoff & Presenter Guide
 
+> **Historical presenter notes.** Use [the revised demo checks](DEMO_CHECKS.md) for the current system. The 20 ms figure covers simulated promotion only. Asynchronous replication can lose recent writes. The Q4 ratio compares against a full table transfer. Confirm HDFS coverage from the manifest. The revised coordinator uses XA and pauses traffic during migration.
+
 > **Slide Deck**: `DDB_Defense_EN.pptx` (12 fully editable native vector slides; Slide 12 natively embeds the 2m 27s 1080p English live demo `demo_walkthrough_en.mp4`)  
-> **Report & Manual**: `report/report_and_manual.pdf` (19-page academic report + system operations manual)  
+> **Report & Manual**: `report/report_and_manual.pdf` (18-page revised report + system operations manual)
 > **Presenters**: Ziwei Yuan (`2026310771`) & Pablo Biedma  
 > **Target Duration**: **~5 minutes** (~2m 50s slides + 2m 27s embedded demo; a 3.5–4 min compact timing option is also included below)  
 > **How to Read This Guide**: There is **no giant upfront glossary to memorize and no cross-page jumping**. Every technical term, acronym, and mechanism is explained directly in plain engineering English **right where it appears**. Simply read top to bottom and you will be completely ready to present and defend every detail.

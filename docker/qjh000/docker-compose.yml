@@ -116,12 +116,16 @@ services:
       DDB_REDIS_PORT: "26379"
       DDB_HDFS_URL: "http://172.31.32.2:29870"
       DDB_DATA_DIR: "/data_gen"
+      DDB_STATE_DIR: "/var/lib/ddb"
+      DDB_ALLOW_LOCAL_MEDIA: "${DDB_ALLOW_LOCAL_MEDIA:-0}"
     volumes:
       - /home/yzwliam/ddb-project/data_gen:/data_gen:ro
+      - ddb_coordinator_state:/var/lib/ddb
       - /home/yzwliam/ddb-project/coordinator:/app/coordinator
       - /home/yzwliam/ddb-project/web:/app/web
 
 volumes:
+  ddb_coordinator_state:
   ddb_dbms1_data:
   ddb_dbms2_standby_data:
   ddb_hdfs_nn_data:

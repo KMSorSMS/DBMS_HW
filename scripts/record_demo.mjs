@@ -59,10 +59,10 @@ const COPY = IS_EN
       c1aPin: "1.02M rows in 18.22s · Exact 5-table split",
       c1aTag: "F1 · F5",
       c1aSay: "Primary shards: Beijing/Science/Daily -> DBMS1; HK/All Articles/Wk-Mo -> DBMS2",
-      c1bPin: "Bidirectional GTID · 100% Parity · Lag: 0s",
+      c1bPin: "GTID replication · Current lag",
       c1bTag: "F5 · A1",
-      c1bSay: "Cross-host MySQL 8.0 GTID hot standbys synced in real time (0s lag)",
-      c1cPin: "11 Dynamic Fragments · 2 HDFS DNs (3,376 blk)",
+      c1bSay: "Check the receiver, applier and reported lag for both GTID standbys",
+      c1cPin: "11 Dynamic Fragments · 2 HDFS DNs",
       c1cTag: "F1 · F5",
       c1cSay: "Dynamic 11-fragment routing catalog + 2-replica cross-host Hadoop HDFS",
 
@@ -118,7 +118,7 @@ const COPY = IS_EN
       c3dMoSay: (ms) => `Monthly Top-5 served from Redis cache in ${ms} ms (~100× faster)`,
       c3dVidPin: "Top-5 Most-Read HDFS Video Articles",
       c3dVidTag: "F4 · Video Feed",
-      c3dVidSay: "One-click Featured HDFS Videos: top 5 video-bearing articles across all shards",
+      c3dVidSay: "One-click Featured Videos: top 5 video-bearing articles across all shards",
 
       ch4Badge: "F2 · A4",
       ch4Title: "Dual-Replica CRUD & Cross-DC Migration",
@@ -137,25 +137,25 @@ const COPY = IS_EN
       c4dSay: "Shard-key UPDATE (Beijing -> HK) -> migrates User & Read across DCs to DBMS2",
 
       ch5Badge: "A1 · HA Bonus",
-      ch5Title: "Cross-Host Failover & Zero-Loss Failback",
+      ch5Title: "Simulated Promotion and GTID Failback",
       ch5Pill: "05 / 06 · Hot-Standby HA [A1]",
       c5aPreTag: "A1 · Outage",
-      c5aPreSay: "Goal: Simulate DBMS1 (qjh000) outage & verify instant cross-host failover",
-      c5aPin: (ms) => `Failover: ${ms} ms -> dbms1_standby (qjh002)`,
+      c5aPreSay: "Measure standby promotion with MySQL still running. Detection is excluded.",
+      c5aPin: (ms) => `Simulated promotion: ${ms} ms -> dbms1_standby (qjh002)`,
       c5aTag: "A1 · Promoted",
-      c5aSay: (ms) => `Failover completed in ${ms} ms! qjh002 standby takes over Beijing shard`,
+      c5aSay: (ms) => `Simulated promotion took ${ms} ms. qjh002 standby takes over Beijing shard`,
       c5bPin: "dbms1 = DOWN (red) -> dbms1_standby = PROMOTED",
       c5bTag: "A1 · Monitor",
-      c5bSay: "Live monitor confirms DBMS1 is DOWN while cross-host standby is PROMOTED",
+      c5bSay: "The router marks DBMS1 down and sends requests to the standby",
       c5cPin: "Live INSERT succeeded during outage!",
       c5cTag: "A1 · Live Write",
       c5cSay: "Live write during outage: INSERT Beijing user uid=99992 succeeds on standby!",
-      c5dPin: (ms) => `GTID Zero-Loss Failback (${ms} ms) · RPO=0`,
+      c5dPin: (ms) => `GTID failback (${ms} ms)`,
       c5dTag: "A1 · Failback",
       c5dSay: (ms) => `DBMS1 recovered via GTID catch-up (${ms} ms) & hot standby re-armed`,
-      c5ePin: "failover_write_test verified · Zero Data Loss!",
-      c5eTag: "A1 · RPO = 0",
-      c5eSay: "Read back uid=99992 from recovered DBMS1 -> strict Zero Data Loss (RPO = 0)!",
+      c5ePin: "Check the probe write after failback",
+      c5eTag: "A1 · Probe read",
+      c5eSay: "Check uid=99992 on DBMS1. One successful read cannot guarantee zero loss.",
 
       ch6Badge: "A2 · A3 · A4 Bonus",
       ch6Title: "Online Scale-Out, 3-Node SQL & Graceful Drop",
@@ -177,11 +177,11 @@ const COPY = IS_EN
       closeTitle: "All Core (F1–F5) & Advanced (A1–A4) Features Achieved",
       cards: [
         ["F1", "Sharded Bulk Load & HDFS", "1.02M rows 18.2s · 256 MB/s", "#38bdf8"],
-        ["F2", "SQL Opt · Cache · Dual CRUD", "Up to 20,538× · 722 QPS", "#a78bfa"],
+        ["F2", "SQL Opt · Cache · Dual CRUD", "Original Q4 · 3.38 ms", "#a78bfa"],
         ["F3", "Distributed Be-Read Agg", "1M rows in 1.5s · Exact 10K", "#22c55e"],
         ["F4", "Top-5 & HDFS Video Stream", "Cold 20ms · Cached 0.2ms", "#f59e0b"],
         ["F5", "Two-Host Real-Time Monitor", "5 Nodes · GTID · Redis · HDFS", "#38bdf8"],
-        ["A1", "Cross-Host GTID HA & Failback", "20ms Failover · RPO = 0", "#ef4444"],
+        ["A1", "Cross-Host GTID HA & Failback", "Simulated promotion", "#ef4444"],
         ["A2", "Dynamic Scale-Out (+DBMS3)", "683 ms · 3-Node Transparent", "#22c55e"],
         ["A3", "Graceful Node Drop (-DBMS3)", "742 ms · Zero-Downtime Drain", "#f59e0b"],
         ["A4", "Online Cross-DC Migration", "11K-Row Rebal · 6.8ms Tuple", "#ec4899"],
@@ -206,8 +206,8 @@ const COPY = IS_EN
       c1aSay: "双主库分片校验：北京/Science/日榜 → DBMS1，香港/全量文章/周月榜 → DBMS2",
       c1bPin: "双向跨机热备 · 行数 100% 一致 · GTID Lag: 0s",
       c1bTag: "F5 · A1",
-      c1bSay: "跨机 MySQL 8.0 GTID 双向热备实时同步，主机宕机零丢失接管",
-      c1cPin: "11 个动态逻辑分片 + 2 台物理机 HDFS 均存 3,376 块 (RF=2)",
+      c1bSay: "检查 GTID 异步复制状态和延迟，主机宕机时可能丢失最新写入",
+      c1cPin: "11 个动态逻辑分片 + 2 台物理机 HDFS (RF=2)",
       c1cTag: "F1 · F5",
       c1cSay: "动态分片路由目录 + 跨主机 2 副本 Hadoop HDFS 多媒体存储",
 
@@ -282,25 +282,25 @@ const COPY = IS_EN
       c4dSay: "修改分片键（北京→香港）→ 自动将 User 及关联 Read 跨机迁至 DBMS2",
 
       ch5Badge: "A1 · 高可用加分项",
-      ch5Title: "跨机热备秒级切换与零丢失回切 (RPO=0)",
-      ch5Pill: "05 / 06 · 跨机热备与零丢失回切 [A1]",
+      ch5Title: "模拟升主与 GTID 回切",
+      ch5Pill: "05 / 06 · 模拟升主与 GTID 回切 [A1]",
       c5aPreTag: "A1 · 故障",
-      c5aPreSay: "模拟 qjh000 主库 DBMS1 突发宕机，测试跨机热备自动接管",
-      c5aPin: (ms) => `仅耗时 ${ms} ms · 自动升主 dbms1_standby (qjh002)`,
+      c5aPreSay: "模拟切换，主库 MySQL 继续运行，计时不含故障检测",
+      c5aPin: (ms) => `模拟升主耗时 ${ms} ms · dbms1_standby (qjh002)`,
       c5aTag: "A1 · 切换",
-      c5aSay: (ms) => `故障切换仅耗时 ${ms} ms！qjh002 热备立即接管北京分片全部读写`,
+      c5aSay: (ms) => `模拟升主耗时 ${ms} ms。qjh002 热备立即接管北京分片全部读写`,
       c5bPin: "dbms1 = DOWN (红)  →  dbms1_standby = PROMOTED (紫)",
       c5bTag: "A1 · 监控",
-      c5bSay: "监控面板实证：DBMS1 已标红下线，异机热备自动升主接管流量",
-      c5cPin: "✓ 宕机期间实时写入北京用户成功！",
-      c5cTag: "A1 · 零中断",
-      c5cSay: "宕机期真实写入测试：向北京分片插入新用户 uid=99992，由热备正常落盘！",
-      c5dPin: (ms) => `GTID 自动追平回切 (${ms} ms) · RPO = 0`,
+      c5bSay: "协调器将 DBMS1 标记为下线，流量转至异机热备",
+      c5cPin: "✓ 模拟切换期间实时写入北京用户成功！",
+      c5cTag: "A1 · 写入测试",
+      c5cSay: "模拟切换期真实写入测试：向北京分片插入新用户 uid=99992，由热备正常落盘！",
+      c5dPin: (ms) => `GTID 自动追平回切 (${ms} ms)`,
       c5dTag: "A1 · 回切",
       c5dSay: (ms) => `DBMS1 恢复并完成 GTID 回切（${ms} ms），重新武装异机热备`,
-      c5ePin: "✓ 查出宕机期写入的 failover_write_test · 零丢失铁证！",
-      c5eTag: "A1 · 零丢失",
-      c5eSay: "回切后立即在原主库 DBMS1 查回 uid=99992 → 严格零数据丢失 (RPO=0)！",
+      c5ePin: "✓ 查出模拟切换期写入的 failover_write_test",
+      c5eTag: "A1 · 回读测试",
+      c5eSay: "回切后在 DBMS1 查询 uid=99992，验证这条测试记录是否保留",
 
       ch6Badge: "A2 · A3 · A4 加分项",
       ch6Title: "在线动态扩容、三节点透明查询与优雅缩容",
@@ -322,11 +322,11 @@ const COPY = IS_EN
       closeTitle: "全部必做项 (F1–F5) 与加分项 (A1–A4) 完美达成",
       cards: [
         ["F1", "分片并行导入 & HDFS", "102万行 18.2s · 256 MB/s", "#38bdf8"],
-        ["F2", "SQL 优化 · 缓存 · 双副本 CRUD", "最高加速 20,538× · 722 QPS", "#a78bfa"],
+        ["F2", "SQL 优化 · 缓存 · 双副本 CRUD", "原始 Q4 耗时 3.38 ms", "#a78bfa"],
         ["F3", "分布式 Be-Read 聚合", "100万行仅 1.5s · 精确 1万条", "#22c55e"],
         ["F4", "Top-5 榜单 & HDFS 视频", "冷查 20ms · 缓存 0.2ms", "#f59e0b"],
         ["F5", "双机全链路实时监控", "5 节点 · GTID · Redis · HDFS", "#38bdf8"],
-        ["A1", "跨机 GTID 热备与回切", "切换 20ms · RPO = 0 零丢失", "#ef4444"],
+        ["A1", "跨机 GTID 热备与回切", "模拟升主耗时不含检测", "#ef4444"],
         ["A2", "动态在线扩容 (+DBMS3)", "683 ms · 三节点 SQL 透明", "#22c55e"],
         ["A3", "任意节点优雅下线 (-DBMS3)", "742 ms · 零停机无损排空", "#f59e0b"],
         ["A4", "跨节点/跨机数据迁移", "分片迁移 1.1万行 · 跨区 6.8ms", "#ec4899"],
@@ -1014,7 +1014,8 @@ async function main() {
     await tl.click(`document.querySelectorAll('#tab-ha button.secondary')[0]`, { moveMs: 340, color: "#f59e0b" });
     await waitHa(cdp, prevBr, 15000);
     await sleep(300);
-    const brSec = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).timing_sec.total; } catch { return '1.5'; } })()`);
+    const brSec = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).timing_sec.total; } catch { return null; } })()`);
+    if (!Number.isFinite(brSec)) throw new Error("Missing operation timing: brSec");
     await tl.spotlight(`document.getElementById('ha-output').closest('.card').getBoundingClientRect()`, "#22c55e", COPY.c3aPin(brSec));
     await tl.say(COPY.c3aTag, COPY.c3aSay(brSec), "#22c55e");
     await tl.hold(3400);
@@ -1162,9 +1163,9 @@ async function main() {
     await cdp.evalJS(`window.scrollTo(0, 0)`);
 
     // =========================================================================
-    // CHAPTER 5: Cross-Host GTID Failover + Live Write + RPO=0 Failback [A1]
+    // CHAPTER 5: Cross-Host GTID Failover + Live Write + GTID Failback [A1]
     // =========================================================================
-    console.log("Ch 5: Cross-Host GTID Failover + Live Write + RPO=0 Failback [A1]");
+    console.log("Ch 5: Cross-Host GTID Failover + Live Write + GTID Failback [A1]");
     await tl.setProgress(79);
     await tl.chapterSplash(5, 6, COPY.ch5Badge, COPY.ch5Title, "#ef4444");
     await tl.setChapter(COPY.ch5Pill, "#ef4444");
@@ -1175,7 +1176,8 @@ async function main() {
     await tl.click(`document.querySelectorAll('#tab-ha button.danger')[0]`, { moveMs: 320, color: "#ef4444" });
     await waitHa(cdp, prevFo, 12000);
     await sleep(350);
-    const foMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).failover_ms; } catch { return '20'; } })()`);
+    const foMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).promotion_ms; } catch { return null; } })()`);
+    if (!Number.isFinite(foMs)) throw new Error("Missing operation timing: foMs");
     await tl.spotlight(`document.getElementById('ha-output').closest('.card').getBoundingClientRect()`, "#ef4444", COPY.c5aPin(foMs));
     await tl.say(COPY.c5aTag, COPY.c5aSay(foMs), "#ef4444");
     await tl.hold(3100);
@@ -1212,7 +1214,8 @@ async function main() {
     await tl.click(`document.querySelectorAll('#tab-ha button.success')[0]`, { moveMs: 320, color: "#22c55e" });
     await waitHa(cdp, prevFb, 18000);
     await sleep(450);
-    const fbMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).failback_ms; } catch { return '2200'; } })()`);
+    const fbMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).failback_ms; } catch { return null; } })()`);
+    if (!Number.isFinite(fbMs)) throw new Error("Missing operation timing: fbMs");
     await tl.spotlight(`document.getElementById('ha-output').closest('.card').getBoundingClientRect()`, "#22c55e", COPY.c5dPin(fbMs));
     await tl.say(COPY.c5dTag, COPY.c5dSay(fbMs), "#22c55e");
     await tl.hold(2900);
@@ -1249,7 +1252,8 @@ async function main() {
     await tl.click(`document.querySelector('#tab-ha button.btn:not(.danger):not(.success):not(.warn):not(.secondary)')`, { moveMs: 320, color: "#38bdf8" });
     await waitHa(cdp, prevExp, 20000);
     await sleep(350);
-    const expMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).elapsed_ms; } catch { return '685'; } })()`);
+    const expMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).elapsed_ms; } catch { return null; } })()`);
+    if (!Number.isFinite(expMs)) throw new Error("Missing operation timing: expMs");
     await tl.spotlight(`document.getElementById('ha-output').closest('.card').getBoundingClientRect()`, "#38bdf8", COPY.c6aPin(expMs));
     await tl.say(COPY.c6aTag, COPY.c6aSay(expMs), "#38bdf8");
     await tl.hold(3100);
@@ -1281,7 +1285,8 @@ async function main() {
     await tl.click(`document.querySelector('#tab-ha button.warn')`, { moveMs: 320, color: "#f59e0b" });
     await waitHa(cdp, prevDrp, 20000);
     await sleep(450);
-    const drpMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).elapsed_ms; } catch { return '700'; } })()`);
+    const drpMs = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).elapsed_ms; } catch { return null; } })()`);
+    if (!Number.isFinite(drpMs)) throw new Error("Missing operation timing: drpMs");
     const auditY = await cdp.evalJS(`(() => {
       const c = document.getElementById('events-tbody')?.closest('.card');
       return c ? Math.max(0, Math.round(window.scrollY + c.getBoundingClientRect().top - 105)) : 400;

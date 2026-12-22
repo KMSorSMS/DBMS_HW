@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import mimetypes
 import os
 import subprocess
@@ -14,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
+from coordinator.schema import ALL_TABLES
 from coordinator.analytics import AnalyticsEngine
 from coordinator.bulk_loader import BulkLoader
 from coordinator.cache_manager import CacheManager
@@ -27,6 +29,7 @@ from coordinator.query_engine import DistributedQueryEngine
 # Global singletons
 cluster = ClusterManager()
 cache = CacheManager()
+cluster.on_route_change = lambda: cache.invalidate_tables(ALL_TABLES)
 hdfs = HDFSClient()
 bulk_loader = BulkLoader(cluster, cache, hdfs)
 query_engine = DistributedQueryEngine(cluster, cache)
@@ -36,6 +39,7 @@ monitor = ClusterMonitor(cluster, cache, hdfs)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    cluster.recover()
     # Warm routing catalog on startup and start background health-check thread
     try:
         cluster.load_routing_maps_from_db()
@@ -69,6 +73,7 @@ class SQLRequest(BaseModel):
     enable_cache: bool = True
     enable_pruning: bool = True
     enable_pushdown: bool = True
+    enable_colocated: bool = True
 
 
 class BulkLoadRequest(BaseModel):
@@ -111,6 +116,8 @@ def serve_dashboard():
 
 @app.get("/api/health")
 def health():
+    if cluster.tx.gate.blocked:
+        raise HTTPException(status_code=503, detail="XA recovery required")
     return {"status": "ok", "redis": cache.ping(), "nodes": len(cluster.nodes)}
 
 
@@ -120,9 +127,10 @@ def health():
 
 @app.post("/api/admin/init")
 def init_cluster():
-    schema_res = cluster.init_schemas(include_standbys=False)
-    repl_res = cluster.setup_gtid_replication()
-    return {"schemas": schema_res, "replication": repl_res}
+    with cluster.tx.gate.access(write=True):
+        schema_res = cluster.init_schemas(include_standbys=False)
+        repl_res = cluster.setup_gtid_replication()
+        return {"schemas": schema_res, "replication": repl_res}
 
 
 @app.get("/api/monitor")
@@ -141,15 +149,16 @@ def get_topology():
 
 @app.post("/api/bulk-load")
 def run_bulk_load(req: BulkLoadRequest):
-    try:
-        return bulk_loader.bulk_load_all(
-            data_dir=DATA_DIR,
-            method=req.method,
-            upload_hdfs=req.upload_hdfs,
-            hdfs_limit_articles=req.hdfs_limit_articles,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    with cluster.tx.gate.access(write=True):
+        try:
+            return bulk_loader.bulk_load_all(
+                data_dir=DATA_DIR,
+                method=req.method,
+                upload_hdfs=req.upload_hdfs,
+                hdfs_limit_articles=req.hdfs_limit_articles,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.post("/api/hdfs/upload")
@@ -179,6 +188,7 @@ def execute_query(req: SQLRequest):
             enable_cache=req.enable_cache,
             enable_pruning=req.enable_pruning,
             enable_pushdown=req.enable_pushdown,
+            enable_colocated=req.enable_colocated,
         )
         monitor.record_query(req.sql, result)
         return result
@@ -194,26 +204,29 @@ def execute_query(req: SQLRequest):
 
 @app.post("/api/analytics/populate-beread")
 def populate_beread():
-    try:
-        return analytics.populate_be_read()
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    with cluster.tx.gate.access(write=True):
+        try:
+            return analytics.populate_be_read()
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.post("/api/analytics/populate-popular-rank")
 def populate_popular_rank():
-    try:
-        return analytics.populate_popular_rank()
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    with cluster.tx.gate.access(write=True):
+        try:
+            return analytics.populate_popular_rank()
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.get("/api/analytics/popular/buckets")
 def get_popular_buckets(granularity: str = Query("daily")):
-    try:
-        return {"granularity": granularity, "buckets": analytics.list_time_buckets(granularity)}
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    with cluster.tx.gate.access(write=False):
+        try:
+            return {"granularity": granularity, "buckets": analytics.list_time_buckets(granularity)}
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/api/analytics/popular/top5")
@@ -222,23 +235,25 @@ def get_popular_top5(
     bucket_id: Optional[str] = Query(None),
     enable_cache: bool = Query(True),
 ):
-    try:
-        return analytics.get_top5_popular_articles(
-            granularity=granularity,
-            bucket_id=bucket_id,
-            include_text_preview=True,
-            enable_cache=enable_cache,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    with cluster.tx.gate.access(write=False):
+        try:
+            return analytics.get_top5_popular_articles(
+                granularity=granularity,
+                bucket_id=bucket_id,
+                include_text_preview=True,
+                enable_cache=enable_cache,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.get("/api/analytics/video-articles")
 def get_video_articles(limit: int = Query(5, ge=1, le=20)):
-    try:
-        return analytics.get_top_video_articles(limit=limit)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+    with cluster.tx.gate.access(write=False):
+        try:
+            return analytics.get_top_video_articles(limit=limit)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
 
 
 MP4_CACHE_DIR = "/tmp/ddb_mp4_cache"
@@ -261,13 +276,12 @@ def get_article_media(aid: str, filename: str, stream: str = Query("mp4")):
     try:
         # For .flv videos requested in browser HTML5 mode, losslessly remux H.264/AAC FLV -> MP4 (+faststart)
         if filename.endswith(".flv") and stream == "mp4":
-            safe_mp4 = os.path.join(MP4_CACHE_DIR, f"a{aid}_{filename[:-4]}.mp4")
-            source = "hdfs_remux_cached"
+            data, source = hdfs.read_article_file(aid, filename)
+            safe_mp4 = os.path.join(MP4_CACHE_DIR, hashlib.sha256(data).hexdigest() + ".mp4")
             if not os.path.exists(safe_mp4):
-                data, source = hdfs.read_article_file(aid, filename)
                 fd_in, tmp_flv = tempfile.mkstemp(suffix=".flv", dir=MP4_CACHE_DIR)
                 os.close(fd_in)
-                tmp_mp4 = safe_mp4 + ".tmp.mp4"
+                tmp_mp4 = tmp_flv + ".mp4"
                 try:
                     with open(tmp_flv, "wb") as f:
                         f.write(data)
@@ -305,6 +319,8 @@ def get_article_media(aid: str, filename: str, stream: str = Query("mp4")):
             media_type=media_type,
             headers={"X-Storage-Source": source},
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
