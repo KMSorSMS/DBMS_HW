@@ -488,6 +488,10 @@
 
     async function runSql() {
       const btn = document.getElementById('btn-run-sql');
+      // A failed request must not leave the previous plan or result on screen.
+      document.getElementById('plan-badges').replaceChildren();
+      document.getElementById('sql-plan-card').style.display = 'none';
+      document.getElementById('sql-result-card').style.display = 'none';
       btn.disabled = true;
       btn.textContent = 'Running...';
       try {
@@ -612,6 +616,7 @@
     }
 
     async function loadTop5() {
+      document.getElementById('pop-meta').replaceChildren();
       const gran = document.getElementById('pop-gran').value;
       const bucket = document.getElementById('pop-bucket').value;
       const useCache = document.getElementById('pop-cache').checked;

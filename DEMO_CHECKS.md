@@ -1,15 +1,17 @@
 # Demo checks and interpretation
 
-Run from the repository root. The existing slides, recordings, handoff guides and benchmark JSON describe the original build. Use the revised report and this checklist when answering questions about the new paths.
+Use the [English defense](DDB_Defense_EN.pptx), [timed speaker guide](DEFENSE_PRESENTER_GUIDE_EN.md) and [report](report/report_and_manual.pdf) together. The English video shows the December 22 deployment. Its on-screen optimizer toggle changes several settings. Its promotion is simulated. Use the [lab snapshot](report/verified_revision_results.json) for the separate paired Q4 and container-stop experiments. The older Chinese video and original benchmark JSON are historical.
 
-## What the original run measured
+The lab snapshot predates the nine extra local SQL tests. Rebuild on an isolated deployment before collecting fresh numbers. Keep the original result files for comparison.
+
+## Interpreting the original measurements
 
 | Question | Evidence and scope |
 |---|---|
-| How much media was stored? | The NameNode reported 3,374 blocks and 3,594.64 MiB of physical usage across two DataNodes. Each node used about 1,797 MiB. The source size estimate of 16 GB is unverified. Check each path against the manifest. |
+| How much media was stored? | The NameNode reported 3,374 blocks and 3,594.64 MiB of physical usage across two DataNodes. Each node used about 1,797 MiB. The later backfill and checksum audit supersede this partial snapshot. |
 | What took 20 ms? | After a simulated event, promotion took a median 20.44 ms for DBMS1 and 19.58 ms for DBMS2. The MySQL primary continued running. Heartbeat detection was excluded. |
 | What does 20,538× mean? | The original Q4 took 69,481.47 ms with full-table retrieval into Python and 3.38 ms with local joins. That ablation disabled several optimisations together. Use the paired test below to compare two pushed plans. |
-| Why check Be-Read? | The result file reports 10,001 derived rows for 10,000 articles. Compare keys in both directions and verify a new event on both science copies. |
+| Why check Be-Read? | The original file reported 10,001 derived rows. The later XA rebuild produced 10,000 logical rows. Compare keys in both directions and verify a new event on both science copies. |
 | Can recent writes be lost? | Yes. A primary may fail before its asynchronous standby receives a commit. A successful probe after failback establishes survival of that record only. |
 
 ## Before deployment
@@ -55,7 +57,15 @@ FROM user u JOIN user_read r ON u.uid=r.uid
 GROUP BY r.agreeOrNot ORDER BY n DESC;
 ```
 
-On the clean million-read fixture, require one total of 1,000,000. Each flag appears once and group counts sum to the same total. Distributed aggregation handles simple group columns with COUNT, SUM, MIN, MAX and weighted AVG on co-located joins. Unsupported distributed DISTINCT, HAVING, window and non-local join aggregates return an error.
+On the clean million-read fixture, require one total of 1,000,000. Each flag appears once and group counts sum to the same total. Distributed aggregation handles simple group columns with COUNT, SUM, MIN, MAX and weighted AVG on co-located joins. Ordinary SELECT DISTINCT removes duplicate projected rows across sites before the final OFFSET and LIMIT. Include sort keys in the output. Python compares text by exact value and lexical order, which can differ from MySQL collations. Use unambiguous column aliases. Distributed aggregate DISTINCT, HAVING, windowed aggregate plans and non-local aggregate joins are unsupported. Single-table COUNT(*) also works with pushdown disabled. Other aggregates need pushdown.
+
+Run the following on a quiet, freshly loaded cluster. The new smoke assertions compare two pages, both pruning-off article counts and both agreement flags. The script also writes probe rows, switches endpoints and moves fragments.
+
+```bash
+docker exec ddb-coordinator python3 -m scripts.smoke_test
+```
+
+After a code update, run all 36 local tests as well as the cluster checks. Save new deployment outputs separately.
 
 ```bash
 docker exec ddb-coordinator python3 -m scripts.compare_q4 > q4-paired.json
@@ -88,7 +98,7 @@ MySQL references for [XA statements](https://dev.mysql.com/doc/refman/8.0/en/xa-
 
 ## Verified Two-Host Run Summary (2026-12-22)
 
-All checks above were executed and verified on `qjh000` (`172.31.32.2`) and `qjh002` (`172.31.35.36`) with `innodb_flush_log_at_trx_commit=1`, `sync_binlog=1`, `DDB_ALLOW_LOCAL_MEDIA=0`, and persistent `ddb_coordinator_state` (full JSON saved in `report/verified_revision_results.json`):
+The following results were recorded on `qjh000` (`172.31.32.2`) and `qjh002` (`172.31.35.36`) with `innodb_flush_log_at_trx_commit=1`, `sync_binlog=1`, `DDB_ALLOW_LOCAL_MEDIA=0`, and persistent `ddb_coordinator_state` (summary saved in `report/verified_revision_results.json`):
 
 | Check | Result |
 |---|---|
