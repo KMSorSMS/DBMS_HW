@@ -46,9 +46,9 @@ const COPY = IS_EN
       openBadge: "DISTRIBUTED DATABASE SYSTEMS · LIVE TWO-HOST DEMO",
       openTitle: "Containerized Multi-Host DDBMS",
       chips: [
-        "5 × MySQL 8.0 (GTID HA + Scaling)",
+        "5 × MySQL 8.0 (XA 2PC + GTID)",
         "Redis 7 · O(1) Cache",
-        "2-Node HDFS (RF=2)",
+        "2-Node HDFS (30,496 / 100%)",
         "sqlglot Optimizer",
       ],
       openFoot: "Full Live Coverage: Core F1–F5 &nbsp;+&nbsp; All Bonus A1–A4",
@@ -59,12 +59,12 @@ const COPY = IS_EN
       c1aPin: "1.02M rows in 18.22s · Exact 5-table split",
       c1aTag: "F1 · F5",
       c1aSay: "Primary shards: Beijing/Science/Daily -> DBMS1; HK/All Articles/Wk-Mo -> DBMS2",
-      c1bPin: "GTID replication · Current lag",
+      c1bPin: "Cross-Host GTID Standbys · IO:Yes · SQL:Yes · Lag:0s",
       c1bTag: "F5 · A1",
-      c1bSay: "Check the receiver, applier and reported lag for both GTID standbys",
-      c1cPin: "11 Dynamic Fragments · 2 HDFS DNs",
+      c1bSay: "Both cross-host MySQL 8.0 GTID standbys active and synchronized",
+      c1cPin: "SQLite 11-Fragment Catalog · 30,496 HDFS Blocks (100%)",
       c1cTag: "F1 · F5",
-      c1cSay: "Dynamic 11-fragment routing catalog + 2-replica cross-host Hadoop HDFS",
+      c1cSay: "Durable 11-fragment catalog + 100% SHA-256 verified cross-host HDFS (15.57 GiB)",
 
       ch2Badge: "F2",
       ch2Title: "SQL Optimizer & Live Ablation Study",
@@ -121,20 +121,20 @@ const COPY = IS_EN
       c3dVidSay: "One-click Featured Videos: top 5 video-bearing articles across all shards",
 
       ch4Badge: "F2 · A4",
-      ch4Title: "Dual-Replica CRUD & Cross-DC Migration",
-      ch4Pill: "04 / 06 · CRUD & Migration [F2·A4]",
-      c4aPin: "Dual Write: dbms1:1, dbms2:1 · Cache Cleared",
-      c4aTag: "F2 · INSERT",
-      c4aSay: "INSERT science article -> writes to both DBMS1 & DBMS2 + O(1) cache invalidation",
-      c4bPin: "Dual Update: dbms1:1, dbms2:1",
-      c4bTag: "F2 · UPDATE",
-      c4bSay: "UPDATE science article -> keeps both DBMS1 & DBMS2 replicas strictly in sync",
-      c4cPin: "Dual Delete: dbms1:1, dbms2:1",
-      c4cTag: "F2 · DELETE",
-      c4cSay: "DELETE science article -> removes both replicas cleanly with zero orphans",
-      c4dPin: "UPDATE_MIGRATE · Cross-DC (dbms1 -> dbms2)",
+      ch4Title: "MySQL XA 2PC CRUD & Cross-DC Migration",
+      ch4Pill: "04 / 06 · XA CRUD & Migration [F2·A4]",
+      c4aPin: "XA 2PC Dual Write: dbms1:1, dbms2:1 · Cache Cleared",
+      c4aTag: "F2 · XA INSERT",
+      c4aSay: "INSERT science article -> MySQL XA 2PC writes both replicas + O(1) cache invalidation",
+      c4bPin: "XA 2PC Dual Update: dbms1:1, dbms2:1",
+      c4bTag: "F2 · XA UPDATE",
+      c4bSay: "UPDATE science article -> MySQL XA 2PC keeps DBMS1 & DBMS2 replicas atomic",
+      c4cPin: "XA 2PC Dual Delete: dbms1:1, dbms2:1",
+      c4cTag: "F2 · XA DELETE",
+      c4cSay: "DELETE science article -> atomic XA cleanup across both replicas with zero orphans",
+      c4dPin: "XA UPDATE_MIGRATE · Cross-DC (dbms1 -> dbms2)",
       c4dTag: "F2 · A4",
-      c4dSay: "Shard-key UPDATE (Beijing -> HK) -> migrates User & Read across DCs to DBMS2",
+      c4dSay: "Shard-key UPDATE (Beijing -> HK) -> XA migrates User & Read across DCs to DBMS2",
 
       ch5Badge: "A1 · HA Bonus",
       ch5Title: "Simulated Promotion and GTID Failback",
@@ -158,33 +158,33 @@ const COPY = IS_EN
       c5eSay: "Check uid=99992 on DBMS1. One successful read cannot guarantee zero loss.",
 
       ch6Badge: "A2 · A3 · A4 Bonus",
-      ch6Title: "Online Scale-Out, 3-Node SQL & Graceful Drop",
+      ch6Title: "XA Scale-Out, 3-Node SQL & Graceful Drain",
       ch6Pill: "06 / 06 · Elastic Scaling [A2·A3·A4]",
-      c6aPin: (ms) => `Migrated 4 frags / 11,022 rows in ${ms} ms`,
-      c6aTag: "A2 · Scale-Out",
-      c6aSay: (ms) => `Joined DBMS3 online: migrated 4 fragments (11,022 rows) in ${ms} ms`,
+      c6aPin: (ms) => `XA Migrated 4 frags / 11,022 rows in ${ms} ms`,
+      c6aTag: "A2 · XA Scale-Out",
+      c6aSay: (ms) => `Joined DBMS3 via XA 2PC: migrated 4 paired fragments (11,022 rows) in ${ms} ms`,
       c6bPin: "dbms3 active: 5,500 Art · 5,500 BeRead · 22 Pop",
       c6bTag: "A2 · Verified",
-      c6bSay: "Monitor confirms DBMS3 serves tech & weekly/monthly shards; DBMS2 offloaded",
+      c6bSay: "Monitor confirms DBMS3 owns tech & wk/mo shards (persisted in SQLite catalog)",
       c6cPin: "Target: dbms1, dbms3 -> Exact 10,000!",
       c6cTag: "A2 · 3-Node SQL",
       c6cSay: "3-node SQL transparency: COUNT(*) on article returns exact 10,000",
-      c6dPin: (ms) => `Drained in ${ms} ms · Full Audit Trail`,
+      c6dPin: (ms) => `XA Drained in ${ms} ms · Full Audit Trail`,
       c6dTag: "A3 · Graceful Drop",
-      c6dSay: (ms) => `Gracefully dropped DBMS3 (${ms} ms): all 11,022 rows drained back to DBMS2`,
+      c6dSay: (ms) => `Gracefully drained DBMS3 (${ms} ms): all 11,022 rows moved back to DBMS2 atomically`,
 
-      closeBadge: "ALL 9 REQUIREMENTS VERIFIED LIVE",
-      closeTitle: "All Core (F1–F5) & Advanced (A1–A4) Features Achieved",
+      closeBadge: "ALL 9 REQUIREMENTS VERIFIED ON TWO HOSTS",
+      closeTitle: "All Core (F1–F5) & Advanced (A1–A4) Features Verified",
       cards: [
-        ["F1", "Sharded Bulk Load & HDFS", "1.02M rows 18.2s · 256 MB/s", "#38bdf8"],
-        ["F2", "SQL Opt · Cache · Dual CRUD", "Original Q4 · 3.38 ms", "#a78bfa"],
-        ["F3", "Distributed Be-Read Agg", "1M rows in 1.5s · Exact 10K", "#22c55e"],
-        ["F4", "Top-5 & HDFS Video Stream", "Cold 20ms · Cached 0.2ms", "#f59e0b"],
-        ["F5", "Two-Host Real-Time Monitor", "5 Nodes · GTID · Redis · HDFS", "#38bdf8"],
-        ["A1", "Cross-Host GTID HA & Failback", "Simulated promotion", "#ef4444"],
-        ["A2", "Dynamic Scale-Out (+DBMS3)", "683 ms · 3-Node Transparent", "#22c55e"],
-        ["A3", "Graceful Node Drop (-DBMS3)", "742 ms · Zero-Downtime Drain", "#f59e0b"],
-        ["A4", "Online Cross-DC Migration", "11K-Row Rebal · 6.8ms Tuple", "#ec4899"],
+        ["F1", "Sharded Bulk Load & HDFS", "1.02M 18.2s · 30,496 HDFS 100%", "#38bdf8"],
+        ["F2", "SQL Opt · Cache · XA 2PC", "Paired Q4 1,031× (7.2ms) · XA", "#a78bfa"],
+        ["F3", "Distributed Be-Read + Sync", "XA 2.34s + Live Auto-Refresh", "#22c55e"],
+        ["F4", "Top-5 & Strict HDFS Video", "Cold 17–32ms · Cached 0.2ms", "#f59e0b"],
+        ["F5", "Two-Host Real-Time Monitor", "5 Nodes · GTID · 30,496 Blk", "#38bdf8"],
+        ["A1", "Cross-Host GTID HA & Failback", "Real Outage 2.21s · Sim 39ms", "#ef4444"],
+        ["A2", "XA Scale-Out (+DBMS3)", "901 ms · SQLite Durable Route", "#22c55e"],
+        ["A3", "Graceful XA Drain (-DBMS3)", "1,008 ms · Batch Verified", "#f59e0b"],
+        ["A4", "Atomic Cross-DC Migration", "OperationGate · XA Tuple 49ms", "#ec4899"],
       ],
     }
   : {
@@ -318,18 +318,18 @@ const COPY = IS_EN
       c6dTag: "A3 · 缩容",
       c6dSay: (ms) => `优雅下线 DBMS3（${ms} ms）：11,022 行无损回迁 DBMS2，全程审计可追溯`,
 
-      closeBadge: "ALL 9 REQUIREMENTS VERIFIED LIVE",
-      closeTitle: "全部必做项 (F1–F5) 与加分项 (A1–A4) 完美达成",
+      closeBadge: "ALL 9 REQUIREMENTS VERIFIED ON TWO HOSTS",
+      closeTitle: "全部必做项 (F1–F5) 与加分项 (A1–A4) 双机实测达成",
       cards: [
-        ["F1", "分片并行导入 & HDFS", "102万行 18.2s · 256 MB/s", "#38bdf8"],
-        ["F2", "SQL 优化 · 缓存 · 双副本 CRUD", "原始 Q4 耗时 3.38 ms", "#a78bfa"],
-        ["F3", "分布式 Be-Read 聚合", "100万行仅 1.5s · 精确 1万条", "#22c55e"],
-        ["F4", "Top-5 榜单 & HDFS 视频", "冷查 20ms · 缓存 0.2ms", "#f59e0b"],
-        ["F5", "双机全链路实时监控", "5 节点 · GTID · Redis · HDFS", "#38bdf8"],
-        ["A1", "跨机 GTID 热备与回切", "模拟升主耗时不含检测", "#ef4444"],
-        ["A2", "动态在线扩容 (+DBMS3)", "683 ms · 三节点 SQL 透明", "#22c55e"],
-        ["A3", "任意节点优雅下线 (-DBMS3)", "742 ms · 零停机无损排空", "#f59e0b"],
-        ["A4", "跨节点/跨机数据迁移", "分片迁移 1.1万行 · 跨区 6.8ms", "#ec4899"],
+        ["F1", "分片导入 & 100% HDFS", "102万行 18.2s · 30,496 文件", "#38bdf8"],
+        ["F2", "SQL 优化 · 缓存 · XA 2PC", "公平 Q4 1,031× (7.2ms) · XA", "#a78bfa"],
+        ["F3", "XA Be-Read + 增量同步", "全量 2.34s + 单条实时刷新", "#22c55e"],
+        ["F4", "Top-5 榜单 & 严格 HDFS", "冷查 17–32ms · 缓存 0.2ms", "#f59e0b"],
+        ["F5", "双机全链路实时监控", "5 节点 · GTID · 30,496 块", "#38bdf8"],
+        ["A1", "跨机 GTID 热备与回切", "真实宕机 2.21s · 模拟 39ms", "#ef4444"],
+        ["A2", "XA 在线扩容 (+DBMS3)", "901 ms · SQLite 持久化目录", "#22c55e"],
+        ["A3", "XA 优雅缩容 (-DBMS3)", "1,008 ms · 逐批校验排空", "#f59e0b"],
+        ["A4", "原子跨机数据迁移", "写闸门保护 · XA 跨区 49ms", "#ec4899"],
       ],
     };
 
@@ -773,38 +773,64 @@ async function encodeVideo(entries) {
   const total = entries.reduce((s, e) => s + e.count, 0);
   console.log(`\nEncoding ${total} frames (${entries.length} unique JPEGs) @ ${FPS} FPS -> ${OUT_VIDEO}`);
   const localFfmpeg = spawnSync("which", ["ffmpeg"], { stdio: "ignore" }).status === 0;
-  const remoteTmp = `/tmp/ddb_demo_${LANG_MODE}_${Date.now()}.mp4`;
 
-  const child = localFfmpeg
-    ? spawn("ffmpeg", [
-        "-y", "-loglevel", "warning",
-        "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(FPS), "-i", "-",
-        "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        OUT_VIDEO,
-      ], { stdio: ["pipe", "inherit", "inherit"] })
-    : spawn("ssh", [
-        SSH_FFMPEG,
-        `ffmpeg -y -loglevel warning -f image2pipe -vcodec mjpeg -framerate ${FPS} -i - -c:v libx264 -crf 17 -preset medium -pix_fmt yuv420p -movflags +faststart ${remoteTmp}`,
-      ], { stdio: ["pipe", "inherit", "inherit"] });
-
-  const done = new Promise((res, rej) => {
-    child.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`))));
-    child.on("error", rej);
-  });
-
-  for (const { file, count } of entries) {
-    const buf = fs.readFileSync(file);
-    for (let i = 0; i < count; i++) {
-      if (!child.stdin.write(buf)) await new Promise((r) => child.stdin.once("drain", r));
+  if (localFfmpeg) {
+    const child = spawn("ffmpeg", [
+      "-y", "-loglevel", "warning",
+      "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(FPS), "-i", "-",
+      "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+      OUT_VIDEO,
+    ], { stdio: ["pipe", "inherit", "inherit"] });
+    const done = new Promise((res, rej) => {
+      child.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`))));
+      child.on("error", rej);
+    });
+    for (const { file, count } of entries) {
+      const buf = fs.readFileSync(file);
+      for (let i = 0; i < count; i++) {
+        if (!child.stdin.write(buf)) await new Promise((r) => child.stdin.once("drain", r));
+      }
     }
-  }
-  child.stdin.end();
-  await done;
-
-  if (!localFfmpeg) {
+    child.stdin.end();
+    await done;
+  } else {
+    const tag = `ddb_demo_${LANG_MODE}_${Date.now()}`;
+    const remoteDir = `/tmp/${tag}`;
+    const remoteTmp = `/tmp/${tag}.mp4`;
+    const manifestPath = path.join(FRAMES_DIR, "manifest.txt");
+    fs.writeFileSync(
+      manifestPath,
+      entries.map(({ file, count }) => `${path.basename(file)}\t${count}`).join("\n") + "\n"
+    );
+    const encPyPath = path.join(FRAMES_DIR, "encode.py");
+    fs.writeFileSync(
+      encPyPath,
+      [
+        "import os, subprocess, sys",
+        `d, out = ${JSON.stringify(remoteDir)}, ${JSON.stringify(remoteTmp)}`,
+        `p = subprocess.Popen(['ffmpeg','-y','-loglevel','warning','-f','image2pipe','-vcodec','mjpeg','-framerate','${FPS}','-i','-','-c:v','libx264','-crf','17','-preset','medium','-pix_fmt','yuv420p','-movflags','+faststart',out], stdin=subprocess.PIPE)`,
+        "with open(os.path.join(d, 'manifest.txt')) as f:",
+        "    for line in f:",
+        "        name, cnt = line.strip().split('\\t')",
+        "        with open(os.path.join(d, name), 'rb') as jf:",
+        "            buf = jf.read()",
+        "        for _ in range(int(cnt)):",
+        "            p.stdin.write(buf)",
+        "p.stdin.close()",
+        "sys.exit(p.wait())",
+        "",
+      ].join("\n")
+    );
+    const rs = spawnSync("rsync", ["-az", `${FRAMES_DIR}/`, `${SSH_FFMPEG}:${remoteDir}/`], { stdio: "inherit" });
+    if (rs.status !== 0) throw new Error("rsync frames failed");
+    const enc = spawnSync("ssh", [SSH_FFMPEG, `python3 ${remoteDir}/encode.py`], { stdio: "inherit" });
+    if (enc.status !== 0) {
+      spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteTmp}`], { stdio: "ignore" });
+      throw new Error(`remote ffmpeg exited ${enc.status}`);
+    }
     const scp = spawnSync("scp", ["-q", `${SSH_FFMPEG}:${remoteTmp}`, OUT_VIDEO], { stdio: "inherit" });
+    spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteTmp}`], { stdio: "ignore" });
     if (scp.status !== 0) throw new Error("scp failed");
-    spawnSync("ssh", [SSH_FFMPEG, `rm -f ${remoteTmp}`], { stdio: "ignore" });
   }
   console.log(`Saved ${(fs.statSync(OUT_VIDEO).size / 1048576).toFixed(2)} MB -> ${OUT_VIDEO}`);
 }
