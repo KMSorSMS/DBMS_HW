@@ -64,6 +64,19 @@ def main() -> None:
     assert sum(row["n"] for row in grouped["rows"]) == 1000000
     assert len({row["flag"] for row in grouped["rows"]}) == grouped["row_count"]
 
+    # Check logical counts and page boundaries against the generated dataset.
+    for pushed in (True, False):
+        flags = dict(enable_pruning=False, enable_pushdown=pushed)
+        assert q("SELECT COUNT(*) AS n FROM article", **flags)["rows"] == [{"n": 10000}]
+        assert q("SELECT COUNT(*) AS n FROM article WHERE category='science'", **flags)["rows"] == [{"n": 4500}]
+    assert q("SELECT DISTINCT agreeOrNot AS flag FROM user_read ORDER BY flag")["rows"] == [
+        {"flag": 0}, {"flag": 1}
+    ]
+    ordered = "SELECT uid FROM user ORDER BY uid"
+    first = q(ordered + " LIMIT 10")["rows"]
+    assert len(first) == 10 and q(ordered + " LIMIT 5 OFFSET 5")["rows"] == first[5:]
+    print("  [PASS] Replica counts, global DISTINCT and second page")
+
     print("\n=== 3. Distributed DML (Dual-Replica INSERT / UPDATE / Cross-Shard Migration / DELETE) ===")
     r_ins = q("INSERT INTO article (timestamp, id, aid, title, category, abstract, articleTags, authors, language, text, image, video) VALUES (1700000000000, 'a99991', '99991', 'Test Science', 'science', 'abs', 'tags1', 'auth1', 'en', 't.txt', 'i.jpg,', '')")
     assert set(r_ins["shard_writes"].keys()) == {"dbms1", "dbms2"}
