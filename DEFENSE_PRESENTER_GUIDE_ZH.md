@@ -77,7 +77,7 @@ Our live Web Console tracks the whole cluster on one screen. The top table shows
 ### 03:00–03:40   7. Local Joins Cut Q4 from 7.40 s to 7.18 ms
 > *强调公平对照（关闭 Redis、交替 10 轮、严格 Top-20 一致）与 4,500 > 1,000 阈值解释，再点出 Redis 721.9 QPS。*
 
-Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication, weighted two-phase aggregation, and local join pushdown. On Q4, ten alternating pairs with Redis off verified identical top-20 rows. Because 4,500 science articles exceed our 1,000-ID semijoin cap, the hybrid plan pushes User-Read locally and hash-joins in Python in 7.4 seconds. Pushing the full three-way join sends at most 20 rows per site—7.2 milliseconds, over a thousand times faster. Our O(1) table-version Redis cache lifts peak throughput to 721.9 QPS.
+Thanks, Liam. Q4 asks for twenty science reads in order. We ran ten alternating pairs with Redis off and got identical rows. The hybrid plan joins users and reads locally, then joins articles in Python because 4,500 science articles exceed our 1,000-ID limit. Joining all three tables locally sends back at most twenty rows per site. On December 22, latency fell from 7.4 seconds to 7.18 milliseconds. The next day we again measured over a thousandfold speedup.
 
 ### 03:40–04:18   8. Keeping Both Sites Atomic with MySQL XA 2PC
 > *沿左侧 XA 2PC 协议流程（Gate → Phase 1 Prepare → SQLite 决策点 → Phase 2 Commit）配合右侧四项双 1 延迟指标讲解。*
@@ -85,14 +85,14 @@ Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication,
 Fast local joins require synchronized science copies. For any two-site write—like a science article or a read updating dual Be-Read rows—the coordinator acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, and recovery checks server UUIDs and receipts. Single-site inserts take 17 milliseconds, dual-site reads with Be-Read updates take 44 milliseconds, and a full XA Be-Read rebuild finishes in 2.34 seconds.
 
 ### 04:18–04:53   9. 30,496 Verified HDFS Files & Top-5 Media Streaming
-> *左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由 + 307/206 流式播放 + 冷热延迟。*
+> *强调榜单查询耗时包含正文预览与媒体链接，图片和视频由浏览器另行请求。*
 
-MySQL stores only media references while HDFS serves every byte. With local fallback disabled, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, join Be-Read and Article, and serve media and HTTP 206 video in 17 to 32 milliseconds cold, or under 0.4 cached.
+With local fallback disabled, we verified all 30,496 files in HDFS by checksum. Two replicas use 31.5 gibibytes for 15.6 gibibytes of content. Daily rankings come from DBMS1, weekly and monthly rankings from DBMS2. We join Article with Be-Read. The Top-5 response, including text previews and media links, takes 17 to 32 milliseconds cold and under 0.4 milliseconds cached. The browser fetches images and video separately.
 
 ### 04:53–05:29   10. Real Outage Auto-Failover in 2.21 Seconds
 > *语气自信客观：先给真实宕机 2.21 s / 24.83 ms / 1.19 s 时间线，再坦诚点出异步 GTID 权衡与视频模拟切换的区别。*
 
-To test real fault tolerance, we stopped the DBMS1 container on host one during active reads. After two missed heartbeats at 1.54 seconds, the coordinator checked XA RECOVER on the standby, promoted it on host two in 25 milliseconds, and resumed verified reads of 5,957 Beijing users in 2.21 seconds. GTID-subset failback took 1.19 seconds. Because async GTID avoids commit-path RTT, abrupt crashes still risk recent writes; our video separately shows a simulated promotion.
+The animation shows a simulated promotion. For the real test, we stopped the DBMS1 container during active reads. After two missed heartbeats, the coordinator checked the standby for unresolved XA transactions. Promotion took 25 milliseconds. From the first failed request to a verified count of 5,957 Beijing users, recovery took 2.21 seconds. Failback took 1.19 seconds. Asynchronous replication means a crash can still lose recent writes.
 
 ### 05:29–06:05   11. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration
 > *上半讲 +DBMS3/重启验证/-DBMS3，下半讲真正的跨机迁移（qjh000→qjh002，49.0 ms），最后自然引出第 12 页视频！*
