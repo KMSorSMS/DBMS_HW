@@ -4,14 +4,14 @@ Ziwei Yuan (Liam) 2026310771  /  Pablo Biedma 2026380020  /  29 December 2026
 
 Nine-minute defense plan (~8 min 45 sec total, leaving 15 s buffer under the 9:00 cap). Liam covers Slides 1–6 (3:00), Pablo covers Slides 7–11 (3:05), then we launch the 2:27 silent English recording on Slide 12: Liam narrates 00:00–01:13 (73 s) and Pablo narrates 01:13–02:27 (74 s). Total speaking time is balanced 50/50 (Liam 4:13, Pablo 4:19).
 
-The English recording on Slide 12 is silent (02:27). Click it in PowerPoint Slide Show; if playback fails, open [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4). Stay on Slide 12 during Q&A.
+Slides 6–11 embed auto-looping live demo GIFs directly beside each mechanism diagram. Slide 12 holds the full 02:27 silent recording (click in PowerPoint Slide Show; backup: [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)).
 
 | Segment | Speaker | Clock | Duration |
 |---|---|---|---|
-| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Monitor) | Ziwei Yuan (Liam) | 00:00–03:00 | 3m 00s |
-| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling/Cross-DC) | Pablo Biedma | 03:00–06:05 | 3m 05s |
-| Slide 12 Live Demo Part 1 (Monitor, SQL, Be-Read, Daily Top-5 + Video) | Ziwei Yuan (Liam) | Video 00:00–01:13 | 1m 13s |
-| Slide 12 Live Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3) | Pablo Biedma | Video 01:13–02:27 | 1m 14s |
+| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–03:00 | 3m 00s |
+| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 03:00–06:05 | 3m 05s |
+| Slide 12 Full Demo Part 1 (Monitor, SQL, Be-Read, Daily Top-5 + Video) | Ziwei Yuan (Liam) | Video 00:00–01:13 | 1m 13s |
+| Slide 12 Full Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3) | Pablo Biedma | Video 01:13–02:27 | 1m 14s |
 | **Total (including ~15 s slide/video transition buffer)** | **50/50 Split** | **~08:45** | **≤ 9:00** |
 
 ## Liam   /   Main Talk (Slides 1–6 · 00:00–03:00)

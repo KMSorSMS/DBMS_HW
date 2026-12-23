@@ -6,7 +6,7 @@ A containerized, cross-host Distributed Database Management System deployed acro
 
 ## December 29 defense
 
-Open the [English PowerPoint](DDB_Defense_EN.pptx) in desktop PowerPoint. Plan for a **9-minute co-presented defense** (~8 min 45 sec total): Liam presents Slides 1–6 (3:00), Pablo presents Slides 7–11 (3:05), then click the full-screen recording on Slide 12 (2:27 offline, silent so both speakers can narrate). Keep the [standalone MP4](demo_walkthrough_en.mp4) available as a backup.
+Open the [English PowerPoint](DDB_Defense_EN.pptx) in desktop PowerPoint. Plan for a **9-minute co-presented defense** (~8 min 45 sec total): Liam presents Slides 1–6 (3:00), Pablo presents Slides 7–11 (3:05)—with **auto-looping live demo GIFs** embedded right inside Slides 6–11 beside clean visual diagrams—then click the full-screen recording on Slide 12 (2:27 offline, silent so both speakers can narrate). Keep the [standalone MP4](demo_walkthrough_en.mp4) available as a backup.
 
 | Speaker | Main talk | Video time | Print |
 |---|---|---|---|
