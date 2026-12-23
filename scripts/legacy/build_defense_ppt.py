@@ -21,6 +21,8 @@ Narrative Design:
 
 from __future__ import annotations
 
+# Historical layout only. Edit the root PPTX files for the current defense.
+
 import os
 from typing import List, Optional, Tuple
 
@@ -33,8 +35,8 @@ from pptx.oxml.ns import qn
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
 
-BASE_DIR = "/Users/liam/Library/Mobile Documents/com~apple~CloudDocs/RL/gemeni/ddb-project"
-OUT_PPTX = os.path.join(BASE_DIR, "DDB_Defense_ZH.pptx")
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT_PPTX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Historical_ZH.pptx")
 
 FIG_BULK = os.path.join(BASE_DIR, "report/figures/fig1_bulkload_hdfs.png")
 FIG_ABLATION = os.path.join(BASE_DIR, "report/figures/fig2_ablation_queries.png")
@@ -414,7 +416,7 @@ def slide_01_cover(prs: Presentation):
     add_accent_card(s, 0.65, 3.96, 5.85, 0.64, accent=C_EMERALD, bar_side="left", radius=0.14)
     add_pill(s, 0.88, 4.10, 0.85, 0.34, "9 / 9", fill=C_EMERALD, border=None, text_color=C_WHITE, size=11.5)
     add_textbox(s, 1.84, 4.06, 4.5, 0.42, "必做 F1–F5 + 选做加分 A1–A4 全覆盖", size=12.5, color=C_INK, bold=True, valign=MSO_ANCHOR.MIDDLE)
-    add_textbox(s, 0.65, 4.90, 6.2, 0.40, "袁子为（2026310771）   &   Pablo Biedma", size=14, color=C_MUTED, bold=True)
+    add_textbox(s, 0.65, 4.90, 6.2, 0.40, "袁子为（2026310771）   &   Pablo Biedma (2026380020)", size=14, color=C_MUTED, bold=True)
 
     rx, ry, rw, rh = 7.18, 0.88, 5.56, 4.46
     add_round_rect(s, rx, ry, rw, rh, fill=C_WHITE, border=C_BORDER_SOFT, border_pt=1.1, radius=0.05, shadow=True)
@@ -1077,7 +1079,7 @@ def slide_12_demo_video(prs: Presentation):
         add_textbox(s, rx + 0.22, cy + 0.35, rw - 0.44, 0.28, title, size=10.8, color=C_INK, bold=True)
 
     add_textbox(s, 0.55, 6.84, 7.8, 0.32, "感谢各位老师聆听 · 欢迎提问（Q&A）", size=12, color=C_BLUE_DARK, bold=True, valign=MSO_ANCHOR.MIDDLE)
-    add_textbox(s, 8.35, 6.84, 3.45, 0.32, "袁子为（2026310771） & Pablo Biedma", size=10.5, color=C_MUTED, bold=True, align=PP_ALIGN.RIGHT, valign=MSO_ANCHOR.MIDDLE)
+    add_textbox(s, 8.35, 6.84, 3.45, 0.32, "袁子为（2026310771） & Pablo Biedma (2026380020)", size=10.5, color=C_MUTED, bold=True, align=PP_ALIGN.RIGHT, valign=MSO_ANCHOR.MIDDLE)
 
 
 # ---------------------------------------------------------------------------

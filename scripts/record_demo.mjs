@@ -3,8 +3,8 @@
  * Visual-First, Full-Coverage 1080p @ 24fps DDBMS Demo Video Recorder (Bilingual: zh / en).
  *
  * Usage:
- *   node scripts/record_demo.mjs                # Chinese -> demo_walkthrough.mp4
- *   node scripts/record_demo.mjs --lang en      # English -> demo_walkthrough_en.mp4
+ *   node scripts/record_demo.mjs                # Chinese -> demo_review_zh.mp4
+ *   node scripts/record_demo.mjs --lang en      # English -> demo_review_en.mp4
  *
  * Environment overrides:
  *   LANG_MODE=en|zh   APP_URL=http://127.0.0.1:28080   OUT_VIDEO=/path/to/out.mp4
@@ -29,8 +29,8 @@ const IS_EN = LANG_MODE === "en";
 
 const APP_URL = process.env.APP_URL || "http://127.0.0.1:28080";
 const DEFAULT_OUT = IS_EN
-  ? path.join(PROJECT_DIR, "demo_walkthrough_en.mp4")
-  : path.join(PROJECT_DIR, "demo_walkthrough.mp4");
+  ? path.join(PROJECT_DIR, "demo_review_en.mp4")
+  : path.join(PROJECT_DIR, "demo_review_zh.mp4");
 const OUT_VIDEO = process.env.OUT_VIDEO || DEFAULT_OUT;
 const SSH_FFMPEG = process.env.SSH_FFMPEG || "qjh000";
 const FPS = 24;
@@ -89,7 +89,7 @@ const COPY = IS_EN
       c2dCachePin: (ms) => `REDIS CACHE HIT · ${ms} ms!`,
       c2dCacheTag: "F2 · Cache",
       c2dCacheSay: (ms) => `Re-executing query -> instant Redis Cache HIT (${ms} ms, O(1) version key)`,
-      c2ePin: (ms) => `HYBRID SEMI-HASH JOIN · ${ms} ms (538×)`,
+      c2ePin: (ms) => `HYBRID SEMI-HASH JOIN · ${ms} ms`,
       c2eTag: "F2 · Cross-Shard",
       c2eSay: "Unconditioned 3-Way JOIN (all categories) -> Hybrid Semi-Hash Join",
       c2fPin: "AVG = SUM/COUNT · Exact Global Merge",
@@ -115,7 +115,7 @@ const COPY = IS_EN
       c3dWkSay: "Temporal sharding verified: Weekly & Monthly automatically route to DBMS2",
       c3dMoPin: (ms) => `Monthly DBMS2 · REDIS HIT (${ms} ms)`,
       c3dMoTag: "F4 · Cached",
-      c3dMoSay: (ms) => `Monthly Top-5 served from Redis cache in ${ms} ms (~100× faster)`,
+      c3dMoSay: (ms) => `Monthly Top-5 served from Redis cache in ${ms} ms`,
       c3dVidPin: "Top-5 Most-Read HDFS Video Articles",
       c3dVidTag: "F4 · Video Feed",
       c3dVidSay: "One-click Featured Videos: top 5 video-bearing articles across all shards",
@@ -173,8 +173,8 @@ const COPY = IS_EN
       c6dTag: "A3 · Graceful Drop",
       c6dSay: (ms) => `Gracefully drained DBMS3 (${ms} ms): all 11,022 rows moved back to DBMS2 atomically`,
 
-      closeBadge: "ALL 9 REQUIREMENTS VERIFIED ON TWO HOSTS",
-      closeTitle: "All Core (F1–F5) & Advanced (A1–A4) Features Verified",
+      closeBadge: "DECEMBER 22 LAB RESULTS",
+      closeTitle: "Two-host experiments on December 22",
       cards: [
         ["F1", "Sharded Bulk Load & HDFS", "1.02M 18.2s · 30,496 HDFS 100%", "#38bdf8"],
         ["F2", "SQL Opt · Cache · XA 2PC", "Paired Q4 1,031× (7.2ms) · XA", "#a78bfa"],
@@ -233,8 +233,8 @@ const COPY = IS_EN
       c2dSay: "副本感知三表 JOIN（science）：利用双副本两端本地完成，零跨机拉取",
       c2dCachePin: (ms) => `REDIS CACHE HIT · ${ms} ms！`,
       c2dCacheTag: "F2 · 缓存",
-      c2dCacheSay: (ms) => `再次执行 → 秒级命中 Redis 缓存（仅 ${ms} ms，O(1) 版本失效）`,
-      c2ePin: (ms) => `HYBRID SEMI-HASH JOIN · ${ms} ms (比基线快 538×)`,
+      c2dCacheSay: (ms) => `再次执行 → 命中 Redis 缓存（仅 ${ms} ms，O(1) 版本失效）`,
+      c2ePin: (ms) => `HYBRID SEMI-HASH JOIN · ${ms} ms`,
       c2eTag: "F2 · 跨片连",
       c2eSay: "无条件全类别三表 JOIN：自动启用混合半连接（Hybrid Semi-Hash Join）",
       c2fPin: "两阶段拆解 AVG = SUM/COUNT · 精确合并两节点",
@@ -260,7 +260,7 @@ const COPY = IS_EN
       c3dWkSay: "时间粒度分片验证：切换周榜/月榜后自动路由至 DBMS2",
       c3dMoPin: (ms) => `月榜 DBMS2 · REDIS HIT (${ms} ms)`,
       c3dMoTag: "F4 · 缓存",
-      c3dMoSay: (ms) => `月榜 Top-5 命中 Redis 缓存，响应降至 ${ms} ms（加速近百倍）`,
+      c3dMoSay: (ms) => `月榜 Top-5 命中 Redis 缓存，响应降至 ${ms} ms`,
       c3dVidPin: "全库 Top-5 热门视频文章一键检索",
       c3dVidTag: "F4 · 视频榜",
       c3dVidSay: "一键检索全库阅读量最高的 5 篇含视频文章，均支持跨机 HDFS 在线播放",
@@ -318,7 +318,7 @@ const COPY = IS_EN
       c6dTag: "A3 · 缩容",
       c6dSay: (ms) => `优雅下线 DBMS3（${ms} ms）：11,022 行无损回迁 DBMS2，全程审计可追溯`,
 
-      closeBadge: "ALL 9 REQUIREMENTS VERIFIED ON TWO HOSTS",
+      closeBadge: "DECEMBER 22 LAB RESULTS",
       closeTitle: "全部必做项 (F1–F5) 与加分项 (A1–A4) 双机实测达成",
       cards: [
         ["F1", "分片导入 & 100% HDFS", "102万行 18.2s · 30,496 文件", "#38bdf8"],
@@ -726,11 +726,25 @@ class Timeline {
   }
 }
 
+// Never substitute a plausible measurement if the UI changes.
+async function readTiming(cdp, id = "plan-badges") {
+  const text = await cdp.evalJS(`document.getElementById(${JSON.stringify(id)}).textContent`);
+  const value = text?.match(/Total:\s*(\d+(?:\.\d+)?)\s*ms/)?.[1];
+  if (!value) throw new Error(`Missing latency in ${id}`);
+  return value;
+}
+
 async function waitSql(cdp) {
-  for (let i = 0; i < 120; i++) {
-    if (!(await cdp.evalJS(`document.getElementById('btn-run-sql').disabled`))) return;
+  for (let i = 0; i < 1500; i++) {
+    if (!(await cdp.evalJS(`document.getElementById('btn-run-sql').disabled`))) {
+      if (!(await cdp.evalJS(`document.getElementById('plan-badges').textContent.trim()`))) {
+        throw new Error("Query finished without an execution plan");
+      }
+      return;
+    }
     await sleep(80);
   }
+  throw new Error("SQL execution timed out");
 }
 
 async function waitImgs(cdp) {
@@ -751,7 +765,7 @@ async function waitHa(cdp, prev, maxMs = 18000) {
     if (cur !== prev && cur.trim().startsWith("{")) return cur;
     await sleep(120);
   }
-  return await cdp.evalJS(`document.getElementById('ha-output').textContent`);
+  throw new Error("No new cluster operation result before timeout");
 }
 
 async function cleanupTestData() {
@@ -936,7 +950,7 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 280, color: "#ef4444" });
     await waitSql(cdp);
     await sleep(200);
-    const baseMs = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '480'`);
+    const baseMs = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#ef4444", COPY.c2aBasePin(baseMs));
     await tl.say(COPY.c2aBaseTag, COPY.c2aBaseSay(baseMs), "#ef4444");
     await tl.hold(3000);
@@ -948,8 +962,9 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#22c55e" });
     await waitSql(cdp);
     await sleep(200);
-    const optMs = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '2.8'`);
-    const speedup = Math.round(parseFloat(baseMs) / Math.max(0.1, parseFloat(optMs)));
+    const optMs = await readTiming(cdp);
+    if (Number(optMs) === 0) throw new Error("Cannot compare zero duration");
+    const speedup = Math.round(Number(baseMs) / Number(optMs));
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#22c55e", COPY.c2aOptPin(optMs, speedup));
     await tl.say(COPY.c2aOptTag, COPY.c2aOptSay(optMs, speedup), "#22c55e");
     await tl.hold(3400);
@@ -961,7 +976,7 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#38bdf8" });
     await waitSql(cdp);
     await sleep(180);
-    const p1Ms = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '1.8'`);
+    const p1Ms = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#38bdf8", COPY.c2bPin(p1Ms));
     await tl.say(COPY.c2bTag, COPY.c2bSay, "#38bdf8");
     await tl.hold(2800);
@@ -973,7 +988,7 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#38bdf8" });
     await waitSql(cdp);
     await sleep(180);
-    const j2Ms = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '3.0'`);
+    const j2Ms = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#38bdf8", COPY.c2cPin(j2Ms));
     await tl.say(COPY.c2cTag, COPY.c2cSay, "#38bdf8");
     await tl.hold(2900);
@@ -986,7 +1001,7 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#a78bfa" });
     await waitSql(cdp);
     await sleep(180);
-    const j3Ms = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '4.0'`);
+    const j3Ms = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#a78bfa", COPY.c2dPin(j3Ms));
     await tl.say(COPY.c2dTag, COPY.c2dSay, "#a78bfa");
     await tl.hold(3300);
@@ -996,7 +1011,7 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 240, color: "#22c55e" });
     await waitSql(cdp);
     await sleep(180);
-    const chMs = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '0.8'`);
+    const chMs = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#22c55e", COPY.c2dCachePin(chMs));
     await tl.say(COPY.c2dCacheTag, COPY.c2dCacheSay(chMs), "#22c55e");
     await tl.hold(2900);
@@ -1008,7 +1023,7 @@ async function main() {
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#f59e0b" });
     await waitSql(cdp);
     await sleep(200);
-    const csMs = await cdp.evalJS(`document.getElementById('plan-badges').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '85'`);
+    const csMs = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#f59e0b", COPY.c2ePin(csMs));
     await tl.say(COPY.c2eTag, COPY.c2eSay, "#f59e0b");
     await tl.hold(3100);
@@ -1104,7 +1119,7 @@ async function main() {
     await sleep(1200);
     await waitImgs(cdp);
     await tl.click(`document.querySelector('#tab-popular button.btn:not(.warn)')`, { moveMs: 280, color: "#22c55e", waitMs: 350 });
-    const mHit = await cdp.evalJS(`document.getElementById('pop-meta').textContent.match(/Total:\\s*([\\d.]+)\\s*ms/)?.[1] || '0.5'`);
+    const mHit = await readTiming(cdp, "pop-meta");
     await tl.spotlight(`document.getElementById('pop-meta').closest('.card').getBoundingClientRect()`, "#22c55e", COPY.c3dMoPin(mHit), 6, "above");
     await tl.say(COPY.c3dMoTag, COPY.c3dMoSay(mHit), "#22c55e");
     await tl.hold(2600);

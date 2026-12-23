@@ -41,6 +41,77 @@ class JoinTest(unittest.TestCase):
     def query(self, fields, tail=""):
         return self.engine.execute_sql("SELECT " + fields + self.join + tail, enable_cache=False)["rows"]
 
+    def test_baseline_count_after_dedup_and_filter(self):
+        self.sites["dbms1"].execute("DELETE FROM article WHERE category='technology'")
+        for where, expected in [("", 2), (" WHERE category='science'", 1), (" WHERE aid=99", 0)]:
+            rows = self.engine.execute_sql("SELECT COUNT(*) AS n FROM article" + where,
+                                           enable_pushdown=False, enable_pruning=False, enable_cache=False)["rows"]
+            self.assertEqual(rows, [{"n": expected}])
+        with self.assertRaisesRegex(ValueError, "pushdown"):
+            self.engine.execute_sql("SELECT SUM(uid) FROM user", enable_pushdown=False, enable_cache=False)
+
+    def test_pruned_empty_count(self):
+        rows = self.engine.execute_sql("SELECT COUNT(*) AS n FROM user WHERE region='Paris'",
+                                       enable_cache=False)["rows"]
+        self.assertEqual(rows, [{"n": 0}])
+
+    def test_global_order_types_and_nulls(self):
+        self.sites["dbms1"].execute("UPDATE user SET region='10'")
+        self.sites["dbms2"].execute("UPDATE user SET region='2'")
+        for pushed in [False, True]:
+            def run(sql):
+                return self.engine.execute_sql(sql, enable_pushdown=pushed, enable_cache=False)["rows"]
+            self.assertEqual(run("SELECT region AS x FROM user ORDER BY x LIMIT 1"), [{"x": "10"}])
+            self.assertEqual(run("SELECT DISTINCT readTimeLength AS x FROM user_read ORDER BY x DESC"),
+                             [{"x": 80}, {"x": 30}, {"x": 10}, {"x": None}])
+
+    def test_general_join_page_and_single_site_offset(self):
+        q = "SELECT DISTINCT r.aid AS x" + self.join + " ORDER BY x LIMIT 1 OFFSET 1"
+        for flags in ({"enable_colocated": False}, {"enable_pushdown": False}):
+            self.assertEqual(self.engine.execute_sql(q, enable_cache=False, **flags)["rows"], [{"x": 8}])
+        self.assertEqual(self.query("r.aid", " WHERE u.region='Beijing' ORDER BY r.aid LIMIT 1 OFFSET 2"),
+                         [{"aid": 8}])
+
+    def test_global_distinct(self):
+        rows = self.engine.execute_sql("SELECT DISTINCT aid FROM user_read ORDER BY aid",
+                                       enable_cache=False)["rows"]
+        self.assertEqual(rows, [{"aid": 7}, {"aid": 8}])
+
+    def test_hybrid_and_colocated_q4_agree_across_pages(self):
+        from scripts.compare_q4 import SQL
+
+        for site, db in self.sites.items():
+            for col in "name gender email dept grade language role preferTags obtainedCredits".split():
+                db.execute(f"ALTER TABLE user ADD COLUMN {col} TEXT")
+            for col in "id timestamp agreeOrNot commentOrNot shareOrNot commentDetail".split():
+                db.execute(f"ALTER TABLE user_read ADD COLUMN {col} TEXT")
+            db.execute("ALTER TABLE article ADD COLUMN title TEXT")
+            db.execute("UPDATE user_read SET agreeOrNot='1', id=? || rowid", (site,))
+        for query, expected in [
+            (SQL, ["dbms11", "dbms12", "dbms21"]),
+            (SQL.replace("LIMIT 20", "LIMIT 1 OFFSET 2"), ["dbms21"]),
+        ]:
+            results = [self.engine.execute_sql(query, enable_cache=False, enable_colocated=flag)
+                       for flag in (True, False)]
+            self.assertEqual([r["plan"]["strategy"] for r in results],
+                             ["REPLICA_AWARE_COLOCATED_3WAY_JOIN", "HYBRID_COLOCATED_SEMI_HASH_JOIN"])
+            self.assertEqual(results[0]["rows"], results[1]["rows"])
+            self.assertEqual([r["read_id"] for r in results[0]["rows"]], expected)
+
+    def test_global_page(self):
+        rows = self.engine.execute_sql("SELECT uid FROM user ORDER BY uid LIMIT 1 OFFSET 1",
+                                       enable_cache=False)["rows"]
+        self.assertEqual(rows, [{"uid": 2}])
+
+    def test_join_distinct_page(self):
+        self.assertEqual(self.query("DISTINCT r.aid", " ORDER BY aid LIMIT 1 OFFSET 1"), [{"aid": 8}])
+
+    def test_no_pruning_projection(self):
+        self.sites["dbms1"].execute("DELETE FROM article WHERE category='technology'")
+        rows = self.engine.execute_sql("SELECT category FROM article ORDER BY category",
+                                       enable_pruning=False, enable_cache=False)["rows"]
+        self.assertEqual(rows, [{"category": "science"}, {"category": "technology"}])
+
     def test_count(self):
         self.assertEqual(self.query("COUNT(*) AS n"), [{"n": 5}])
 
