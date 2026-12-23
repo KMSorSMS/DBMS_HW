@@ -8,6 +8,8 @@ A containerized, cross-host Distributed Database Management System deployed acro
 
 Open the [English PowerPoint](DDB_Defense_EN.pptx) in desktop PowerPoint. Plan for a **9-minute co-presented defense** (~8 min 45 sec total): Liam presents Slides 1–6 (3:00), Pablo presents Slides 7–11 (3:05)—with **auto-looping live demo GIFs** embedded right inside Slides 6–11 beside clean visual diagrams—then click the full-screen recording on Slide 12 (2:27 offline, silent so both speakers can narrate). Keep the [standalone MP4](demo_walkthrough_en.mp4) available as a backup.
 
+All 12 slides include English speaker notes. Use PowerPoint **Presenter View** to see them on your own screen. On slide 12, start the video and follow its playback clock. Pablo takes over at **01:13** when the Weekly ranking appears.
+
 | Speaker | Main talk | Video time | Print |
 |---|---|---|---|
 | Ziwei Yuan (Liam) | Slides 1–6, 3:00 (00:00–03:00) | 00:00–01:13 (1:13) | [Liam’s script](SCRIPT_LIAM.pdf) |

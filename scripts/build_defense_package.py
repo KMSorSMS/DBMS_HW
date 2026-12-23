@@ -9,6 +9,8 @@ Outputs:
 """
 import html as html_lib
 import subprocess
+import os
+import tempfile
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -28,7 +30,10 @@ ASSETS_V3 = ROOT / "slides_assets" / "v3"
 ASSETS_V4 = ROOT / "slides_assets" / "v4"
 GIFS = ASSETS_V4 / "gifs"
 MOVIE = ROOT / "demo_walkthrough_en.mp4"
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME = os.environ.get("CHROME") or (
+    str(Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Google/Chrome/Application/chrome.exe")
+    if sys.platform == "win32" else "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+)
 
 # Signature palette (explicit RGB on every run — zero implicit theme defaults)
 C_DARK_BG = RGBColor(0x06, 0x14, 0x27)
@@ -536,6 +541,8 @@ def build_deck(lang: str):
         "",
     ]
     for cue in dc.DEMO_CUES:
+        if cue["ts"] == "01:13":
+            s12_notes.append("01:13  PABLO — Weekly on DBMS2")
         s12_notes.append(f"{cue['ts']} ({cue['speaker']})  {cue['spoken']}")
     s12_notes.extend([
         "",
@@ -551,8 +558,11 @@ def build_deck(lang: str):
 
 def write_guides_and_pdfs():
     """Generate synchronized Markdown + print-ready PDF presenter guides and individual stage scripts."""
-    tmp_dir = Path("/tmp/ddb_defense_docs")
-    tmp_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ddb_defense_") as directory:
+        _write_guides(Path(directory))
+
+
+def _write_guides(tmp_dir):
 
     for lang in ("EN", "ZH"):
         lines = []
@@ -666,7 +676,7 @@ def write_guides_and_pdfs():
 def html_to_pdf(html_content: str, out_pdf: Path, tmp_html: Path):
     tmp_html.write_text(html_content, encoding="utf-8")
     subprocess.run(
-        [CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={out_pdf}", f"file://{tmp_html}"],
+        [CHROME, f"--user-data-dir={tmp_html.parent / 'chrome'}", "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={out_pdf}", tmp_html.resolve().as_uri()],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     print(f"Rendered {out_pdf.name} ({out_pdf.stat().st_size / 1024:.1f} KB)")
@@ -705,7 +715,7 @@ def render_speaker_pdf(speaker: str, out_pdf: Path, tmp_dir: Path):
         for c in demo_cues
     ]
     doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @page {{ size: A4; margin: 13mm 14mm; }}
+    @page {{ size: A4; margin: 12mm 13mm; }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
     body {{ font-family: -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; color: #0B1C34; line-height: 1.48; }}
     .hdr {{ border-bottom: 3px solid {accent}; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; }}
@@ -778,20 +788,20 @@ def render_guide_pdf(lang: str, out_pdf: Path, tmp_dir: Path):
             <div class="a">{html_lib.escape(it['a_en'] if is_en else it['a_zh'])}</div></div>""")
 
     doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @page {{ size: A4; margin: 13mm 14mm; }}
+    @page {{ size: A4; margin: 12mm 13mm; }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{ font-family: -apple-system, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", sans-serif; color: #0B1C34; line-height: 1.5; font-size: 11px; }}
+    body {{ font-family: -apple-system, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", sans-serif; color: #0B1C34; line-height: 1.35; font-size: 11px; }}
     .hero {{ background: #061427; color: #F8FAFC; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; }}
     .hero h1 {{ font-size: 17px; color: #FFFFFF; }}
     .hero .meta {{ font-size: 10.5px; color: #5BE6D0; margin-top: 3px; font-weight: 600; }}
     .hero .intro {{ font-size: 10.5px; color: #CBD5E1; margin-top: 6px; }}
     h2 {{ font-size: 13.5px; color: #006D68; border-bottom: 2px solid #006D68; padding-bottom: 3px; margin: 14px 0 8px 0; }}
     h3 {{ font-size: 11.8px; color: #1D4ED8; margin: 10px 0 6px 0; }}
-    .sbox {{ border: 1px solid #DDE5EE; border-left: 3.5px solid #006D68; border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; page-break-inside: avoid; }}
+    .sbox {{ border: 1px solid #DDE5EE; border-left: 3.5px solid #006D68; border-radius: 6px; padding: 4px 10px; margin-bottom: 4px; page-break-inside: avoid; }}
     .shead {{ display: flex; gap: 8px; align-items: center; margin-bottom: 3px; }}
     .ts {{ background: #E6F5F3; color: #006D68; font-family: "SF Mono", Menlo, monospace; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }}
     .cue-zh {{ font-size: 10px; color: #B45309; margin-bottom: 3px; }}
-    .dcue {{ display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid #EEF2F6; page-break-inside: avoid; }}
+    .dcue {{ display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid #EEF2F6; page-break-inside: avoid; }}
     .dts {{ width: 42px; font-family: "SF Mono", Menlo, monospace; font-weight: 800; color: #1D4ED8; flex-shrink: 0; }}
     .dtrig {{ color: #64748B; font-size: 10px; font-weight: 600; }}
     .qa {{ background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; page-break-inside: avoid; }}

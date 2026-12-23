@@ -194,14 +194,16 @@ MAIN_SLIDES = [
         "subtitle_en": "sqlglot AST pruning, co-located pushdown, weighted two-phase aggregation, and O(1) Redis table-version caching.",
         "subtitle_zh": "sqlglot 语法树裁剪、同地连接下推、加权两阶段聚合与 O(1) 表版本号 Redis 缓存。",
         "spoken": (
-            "Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication, weighted two-phase aggregation, and local join pushdown. "
-            "On Q4, ten alternating pairs with Redis off verified identical top-20 rows. "
-            "Because 4,500 science articles exceed our 1,000-ID semijoin cap, the hybrid plan pushes User-Read locally and hash-joins in Python in 7.4 seconds. "
-            "Pushing the full three-way join sends at most 20 rows per site—7.2 milliseconds, over a thousand times faster. "
-            "Our O(1) table-version Redis cache lifts peak throughput to 721.9 QPS."
+            "Thanks, Liam. "
+            "Q4 asks for twenty science reads in order. "
+            "We ran ten alternating pairs with Redis off and got identical rows. "
+            "The hybrid plan joins users and reads locally, then joins articles in Python because 4,500 science articles exceed our 1,000-ID limit. "
+            "Joining all three tables locally sends back at most twenty rows per site. "
+            "On December 22, latency fell from 7.4 seconds to 7.18 milliseconds. "
+            "The next day we again measured over a thousandfold speedup."
         ),
         "cue_zh": "强调公平对照（关闭 Redis、交替 10 轮、严格 Top-20 一致）与 4,500 > 1,000 阈值解释，再点出 Redis 721.9 QPS。",
-        "sources": "report/verified_revision_results.json (paired_q4_benchmark: 7,404.08 vs 7.18 ms = 1,030.7×; post-PR2 Dec 23 re-check: 7,259.62 vs 7.05 ms = 1,029.4×); report/benchmark_results.json (721.9 QPS).",
+        "sources": "report/verified_revision_results.json (paired_q4_benchmark: 7,404.08 vs 7.18 ms = 1,030.7×). DEMO_CHECKS.md (Dec 23 re-check: 7,259.62 vs 7.05 ms = 1,029.4×); report/benchmark_results.json (721.9 QPS).",
     },
     {
         "num": 8,
@@ -243,13 +245,14 @@ MAIN_SLIDES = [
         "subtitle_en": "Strict WebHDFS delivery (zero local fallback) paired with temporal-sharded Popular-Rank joins and HTTP 206 video.",
         "subtitle_zh": "禁用本地回退严格走 WebHDFS 跨机双副本，结合时间粒度分片榜单与 HTTP 206 无损视频流。",
         "spoken": (
-            "MySQL stores only media references while HDFS serves every byte. "
-            "With local fallback disabled, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: "
-            "15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. "
-            "Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, join Be-Read and Article, "
-            "and serve media and HTTP 206 video in 17 to 32 milliseconds cold, or under 0.4 cached."
+            "With local fallback disabled, we verified all 30,496 files in HDFS by checksum. "
+            "Two replicas use 31.5 gibibytes for 15.6 gibibytes of content. "
+            "Daily rankings come from DBMS1, weekly and monthly rankings from DBMS2. "
+            "We join Article with Be-Read. "
+            "The Top-5 response, including text previews and media links, takes 17 to 32 milliseconds cold and under 0.4 milliseconds cached. "
+            "The browser fetches images and video separately."
         ),
-        "cue_zh": "左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由 + 307/206 流式播放 + 冷热延迟。",
+        "cue_zh": "强调榜单查询耗时包含正文预览与媒体链接，图片和视频由浏览器另行请求。",
         "sources": "report/verified_revision_results.json (hdfs_manifest_audit); report/report_and_manual.tex (F4 Top-5: 16.6–32.1 ms cold, 0.19–0.36 ms cached).",
     },
     {
@@ -267,11 +270,13 @@ MAIN_SLIDES = [
         "subtitle_en": "Independently stopping ddb-dbms1 on qjh000 triggers heartbeat detection, XA RECOVER check, and standby cutover on qjh002.",
         "subtitle_zh": "真实停止 qjh000 主库容器后，经心跳探测与 XA RECOVER 检查自动升主，并在主库恢复后校验 GTID 回切。",
         "spoken": (
-            "To test real fault tolerance, we stopped the DBMS1 container on host one during active reads. "
-            "After two missed heartbeats at 1.54 seconds, the coordinator checked XA RECOVER on the standby, promoted it on host two in 25 milliseconds, "
-            "and resumed verified reads of 5,957 Beijing users in 2.21 seconds. "
-            "GTID-subset failback took 1.19 seconds. "
-            "Because async GTID avoids commit-path RTT, abrupt crashes still risk recent writes; our video separately shows a simulated promotion."
+            "The animation shows a simulated promotion. "
+            "For the real test, we stopped the DBMS1 container during active reads. "
+            "After two missed heartbeats, the coordinator checked the standby for unresolved XA transactions. "
+            "Promotion took 25 milliseconds. "
+            "From the first failed request to a verified count of 5,957 Beijing users, recovery took 2.21 seconds. "
+            "Failback took 1.19 seconds. "
+            "Asynchronous replication means a crash can still lose recent writes."
         ),
         "cue_zh": "语气自信客观：先给真实宕机 2.21 s / 24.83 ms / 1.19 s 时间线，再坦诚点出异步 GTID 权衡与视频模拟切换的区别。",
         "sources": "report/verified_revision_results.json (real_outage_docker_stop_dbms1: 1,536.26 ms detect, 24.83 ms promo, 2,206.24 ms total, 1,185.7 ms failback); scripts/observe_ha.py.",

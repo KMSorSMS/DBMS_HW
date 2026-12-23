@@ -7,6 +7,8 @@ from posixpath import join, normpath
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile, ZIP_STORED
 
+from defense_content import DEMO_CUES, MAIN_SLIDES
+
 ROOT = Path(__file__).resolve().parents[1]
 MOVIE = ROOT / "demo_walkthrough_en.mp4"
 IDS = ("2026310771", "2026380020")
@@ -56,6 +58,13 @@ def check(path, guide, expected):
             require(speaker in notes, f"Missing {speaker} on slide {i}")
             if i == 12:
                 require("01:13" in notes and "Liam" in notes, "Missing demo handoff")
+                for cue in DEMO_CUES:
+                    line = f"{cue['ts']} ({cue['speaker']})  {cue['spoken']}"
+                    require(line in notes, f"Missing demo narration at {cue['ts']}")
+            else:
+                segment = MAIN_SLIDES[i - 1]
+                require(segment["spoken"] in notes and segment["time"] in notes,
+                        f"Missing or outdated speaker script on slide {i}")
             # Slide cues use the same English narration in both language editions.
             body = notes.split("Sources", 1)[0]
             for node in ET.fromstring(z.read(f"ppt/notesSlides/notesSlide{i}.xml")).iterfind(".//{*}t"):
