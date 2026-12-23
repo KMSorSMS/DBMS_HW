@@ -4,17 +4,17 @@ Ziwei Yuan (Liam) 2026310771 and Pablo Biedma 2026380020
 
 ## December 29 playback
 
-Allow about five minutes. Liam covers slides 1–6, Pablo takes slides 7–11, then both narrate the [English recording](demo_walkthrough_en.mp4) on slide 12. Time the handoff from the start of the movie, not from the start of the slides. The [guide](DEFENSE_PRESENTER_GUIDE_EN.md) contains every line and rehearsal questions.
+Allow about **9 minutes** (~8 min 45 sec total). Liam covers Slides 1–6 (3:00), Pablo takes Slides 7–11 (3:05), then both narrate the [English recording](demo_walkthrough_en.mp4) on Slide 12 (02:27). Time the handoff from the start of the movie, not from the start of the slides. The [guide](DEFENSE_PRESENTER_GUIDE_EN.md) contains every line and 22 rehearsal questions.
 
 | Video time | Speaker | What to point out |
 |---|---|---|
-| 00:00–00:20 | Liam | Two primary nodes, opposite-host standbys, fragment owners and HDFS |
-| 00:20–00:54 | Liam | Plan switches, local science join, Redis hit, mixed categories and regional aggregation |
-| 00:54–01:13 | Liam | Rebuild, daily top five, article media and change of ranking period |
-| 01:13–01:22 | Pablo | Weekly and monthly results, video search |
-| 01:22–01:40 | Pablo | Science insert, update, delete and a user region change |
-| 01:40–02:04 | Pablo | Simulated promotion, probe write, GTID failback and read verification |
-| 02:04–02:27 | Pablo | Add DBMS3, check article count, drain, close and take questions |
+| 00:00–00:20 | Liam | Two primary nodes, opposite-host standbys (0s GTID lag), 11 fragment owners, and 30,496-block HDFS |
+| 00:20–00:53 | Liam | Plan switches, Beijing pruning, local science 3-way join, Redis hit, and hybrid cross-shard join |
+| 00:53–01:13 | Liam | `GROUP BY region` (00:53), `Be-Read` rebuild (00:57), Daily Top-5 on DBMS1 (01:01), live HDFS video (01:05), hand off by 01:11 |
+| 01:13–01:23 | Pablo | Weekly & monthly rankings on DBMS2, Redis repeat hit, featured video search across both sites |
+| 01:23–01:43 | Pablo | XA 2PC science article insert/update/delete across both sites, cross-DC user region migration |
+| 01:43–02:05 | Pablo | Simulated promotion (01:43 → monitor 01:47), probe write on standby (01:51), GTID failback & read-back |
+| 02:05–02:27 | Pablo | Add DBMS3 (02:05), 3-node `COUNT(*)=10,000`, drain DBMS3 (02:18), closing scorecard (02:22) & Q&A |
 
 Open the PPTX in desktop PowerPoint. Click the movie in Slide Show. There is no soundtrack. Keep the MP4 on the presentation laptop and test the projector before class. The Chinese slides use the same current English recording. The original Chinese MP4 predates this deployment.
 
@@ -38,7 +38,7 @@ APP_URL=http://localhost:28080 OUT_VIDEO=demo_review_en.mp4 node scripts/record_
 
 ## 现场演示操作
 
-[中文讲稿和答辩准备](DEFENSE_PRESENTER_GUIDE_ZH.md)包含分工、逐页英文讲稿、视频解说和二十个常见问题。请用第 12 页嵌入的英文视频，画面切换到周榜和月榜后在 01:13 交接。根目录旧版中文视频只作历史参考。
+[中文讲稿和答辩准备](DEFENSE_PRESENTER_GUIDE_ZH.md)包含 9 分钟联合分工、逐页英文讲稿、精确到秒的视频解说和 22 个核心问答预案。请用第 12 页嵌入的英文视频，画面切换到周榜和月榜后在 01:13 交接。根目录旧版中文视频只作历史参考。
 
 ### 数据分布与检查
 
@@ -66,4 +66,4 @@ python3 cli/ddb_cli.py --url http://localhost:28080
 5. **故障切换**。视频中模拟升主用时 28.1 毫秒，不含故障检测。另一次实验停止 DBMS1 容器，首次失败至验证读取成功为 2.21 秒，其中升主 24.83 毫秒。随后回切用时 1.19 秒。异步复制仍可能丢失最新提交。
 6. **扩缩容**。启用 DBMS3 迁移四个分片共 11,022 行，实验耗时 900.8 毫秒。协调器重启后核对文章总数。回迁耗时 1,007.9 毫秒。迁移期间新请求会等待。结束后核对 DBMS3 已排空、两主库恢复、备库复制正常、测试记录已清理。
 
-完整命令和故障实验条件见[部署核对清单](DEMO_CHECKS.md)。提交版本地 36 项测试通过。12 月 22 日的双机数据保留当时的 27 项测试记录。
+完整命令和故障实验条件见[部署核对清单](DEMO_CHECKS.md)。全部 36 项本地回归测试通过，且 PR #2 合并后已在双机复测通过 `smoke_test`、`check_replicas` 及 10 组交替 `compare_q4`（1,029.4×）。

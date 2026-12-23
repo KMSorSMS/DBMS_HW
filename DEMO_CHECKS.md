@@ -2,7 +2,7 @@
 
 Use the [English defense](DDB_Defense_EN.pptx), [timed speaker guide](DEFENSE_PRESENTER_GUIDE_EN.md) and [report](report/report_and_manual.pdf) together. The English video shows the December 22 deployment. Its on-screen optimizer toggle changes several settings. Its promotion is simulated. Use the [lab snapshot](report/verified_revision_results.json) for the separate paired Q4 and container-stop experiments. The older Chinese video and original benchmark JSON are historical.
 
-The lab snapshot predates the nine extra local SQL tests. Rebuild on an isolated deployment before collecting fresh numbers. Keep the original result files for comparison.
+The December 22 lab snapshot captured the full hardening pass (27 unit tests + HDFS backfill + real container stop). After PR #2 added nine more SQL regression tests (36/36 passing locally), we re-verified `smoke_test.py`, `check_replicas.py`, and 10 alternating paired `compare_q4.py` trials live on `qjh000` and `qjh002` on December 23 (`7,259.62 ms` hybrid vs. `7.05 ms` local = `1,029.4×`, identical ordered top-20 rows). Keep the original result files for comparison.
 
 ## Interpreting the original measurements
 
@@ -109,3 +109,4 @@ The following results were recorded on `qjh000` (`172.31.32.2`) and `qjh002` (`1
 | XA DML & `Be-Read` rebuild (`flush=1`, `sync_binlog=1`) | Single-site `User` **17.3 ms**; 2-site XA `Article`/`Read`/`User.region` **44.4–49.0 ms**; XA full `Be-Read` rebuild **2.34 s** |
 | XA `+DBMS3` / restart / `-DBMS3` (11,022 rows) | Expand **900.8 ms** → coordinator restart restores SQLite catalog (3-node `COUNT=10,000`) → Drain **1,007.9 ms** |
 | `scripts/observe_ha.py dbms1` (`docker stop ddb-dbms1`) | First miss → promotion start **1,536.3 ms**, promotion **24.8 ms**, first failed read → verified read **2,206.2 ms (2.21 s)**; real GTID failback **1,185.7 ms** |
+| Post-PR2 live cluster re-verification (2026-12-23) | **36 / 36** unit tests PASS (`0.35 s`); live `smoke_test.py` (including `pruning=False` `COUNT(*)`, `DISTINCT`, `OFFSET`) PASS; `check_replicas.py` PASS; paired `compare_q4.py` **7,259.62 ms** vs. **7.05 ms** (**1,029.4×**, identical top-20) |
