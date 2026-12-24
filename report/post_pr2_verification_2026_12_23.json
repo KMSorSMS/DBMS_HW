@@ -1,0 +1,110 @@
+{
+  "verified_at_utc": "2026-12-23T03:38:13Z",
+  "scope": "Post-PR #2 live two-host cluster verification on qjh000 & qjh002 (supersedes no prior baseline; complements report/verified_revision_results.json from 2026-12-22).",
+  "cluster_hosts": {
+    "dc1": "qjh000 (172.31.32.2)",
+    "dc2": "qjh002 (172.31.35.36)"
+  },
+  "unit_tests": {
+    "passed": 36,
+    "failed": 0,
+    "duration_sec": 0.347
+  },
+  "smoke_test": {
+    "passed": true,
+    "standby_parity": {
+      "dbms1": {"user": 5957, "article": 4500, "user_read": 565705, "be_read": 4500, "popular_rank": 117},
+      "dbms1_standby": {"user": 5957, "article": 4500, "user_read": 565705, "be_read": 4500, "popular_rank": 117, "seconds_behind": 0},
+      "dbms2": {"user": 4043, "article": 10000, "user_read": 434295, "be_read": 10000, "popular_rank": 22},
+      "dbms2_standby": {"user": 4043, "article": 10000, "user_read": 434295, "be_read": 10000, "popular_rank": 22, "seconds_behind": 0},
+      "dbms3": {"user": 0, "article": 0, "user_read": 0, "be_read": 0, "popular_rank": 0}
+    },
+    "sql_queries_ms": {
+      "beijing_users_pruned": 1.51,
+      "hongkong_users_normalized": 1.436,
+      "article_full_count_dedup": 1.985,
+      "user_full_count_2phase": 2.595,
+      "user_group_by_region": 7.816,
+      "user_join_read_colocated": 2.612,
+      "three_way_science_colocated": 3.473,
+      "three_way_all_hybrid": 86.545,
+      "article_join_beread_top5": 2.126
+    },
+    "pr2_replica_distinct_offset_check": "PASS",
+    "dml_ms": {
+      "insert_article_science_xa": 39.362,
+      "update_article_science_xa": 47.929,
+      "delete_article_science_xa": 45.75,
+      "migrate_user_region_beijing_to_hk_xa": 43.329
+    },
+    "top5_post_wake_cold_ms": {
+      "note": "First-touch cold reads right after HDFS exited Safe Mode; covers API DB join + WebHDFS text previews (images fetched separately as img_bytes; video streamed separately).",
+      "daily": {"shard": "dbms1", "top1_aid": 3062, "media_src": "hdfs", "img_bytes": 588356, "db_join_ms": 3.38, "hdfs_fetch_ms": 649.79, "total_ms": 653.19},
+      "weekly": {"shard": "dbms2", "top1_aid": 472, "media_src": "hdfs", "img_bytes": 435342, "db_join_ms": 3.33, "hdfs_fetch_ms": 60.72, "total_ms": 64.07},
+      "monthly": {"shard": "dbms2", "top1_aid": 4707, "media_src": "hdfs", "img_bytes": 348118, "db_join_ms": 3.39, "hdfs_fetch_ms": 61.74, "total_ms": 65.15}
+    },
+    "simulated_ha_ms": {
+      "promotion_dbms1_to_standby": 34.27,
+      "failback_dbms1": 1168.73,
+      "probe_write_survived": true
+    },
+    "elastic_scaling_ms": {
+      "expand_dbms3_11022_rows": 1133.46,
+      "three_node_article_count": 10000,
+      "drop_dbms3_11022_rows": 959.58,
+      "restored_two_node_article_count": 10000
+    }
+  },
+  "check_replicas": {
+    "passed": true,
+    "aid": 0,
+    "probe_id": "qa4b2fee63035e49",
+    "summary": "Article and Be-Read keys match. Both science copies reflected the probe and cleanup."
+  },
+  "paired_q4_benchmark": {
+    "sql": "SELECT u.uid, u.name, a.aid, a.title, a.category, r.id AS read_id\nFROM user u JOIN user_read r ON u.uid=r.uid JOIN article a ON r.aid=a.aid\nWHERE a.category='science' AND r.agreeOrNot=1 ORDER BY read_id LIMIT 20",
+    "strategies": {
+      "hybrid": "HYBRID_COLOCATED_SEMI_HASH_JOIN",
+      "colocated": "REPLICA_AWARE_COLOCATED_3WAY_JOIN"
+    },
+    "trials": 10,
+    "redis_enabled": false,
+    "rows_verified": 20,
+    "median_http_ms": {
+      "hybrid": 7259.62095,
+      "colocated": 7.05245
+    },
+    "samples_ms": {
+      "hybrid": [
+        7577.3315,
+        7445.5053,
+        7081.9745,
+        7221.5914,
+        7410.6663,
+        7297.6505,
+        7193.7506,
+        6982.7414,
+        6943.9526,
+        7421.83
+      ],
+      "colocated": [
+        5.9788,
+        8.0663,
+        5.4821,
+        8.2754,
+        5.8559,
+        8.866,
+        5.7104,
+        7.9248,
+        6.1801,
+        8.2855
+      ]
+    },
+    "hybrid_over_colocated": 1029.376
+  },
+  "extra_sql_edge_checks": {
+    "empty_region_paris_count": [{"n": 0}],
+    "distinct_category_pruning_false": [{"category": "science"}, {"category": "technology"}],
+    "offset_5_of_15_match": true
+  }
+}

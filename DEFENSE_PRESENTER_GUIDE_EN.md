@@ -78,7 +78,7 @@ Fast local joins require synchronized science copies. For any two-site write—l
 
 ### 04:18–04:53   9. 30,496 Verified HDFS Files & Top-5 Media Streaming
 
-MySQL stores only media references while HDFS serves every byte. With local fallback disabled, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, join Be-Read and Article, and serve media and HTTP 206 video in 17 to 32 milliseconds cold, or under 0.4 cached.
+MySQL stores only media references while HDFS serves every byte. With local fallback off, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, returning results and text previews in 17 to 32 milliseconds cold, or under 0.4 cached, while images and HTTP 206 video stream separately.
 
 ### 04:53–05:29   10. Real Outage Auto-Failover in 2.21 Seconds
 
@@ -168,7 +168,7 @@ The logical sum of all 30,496 files is 15.57 GiB (16,721,884,904 bytes). With re
 
 #### Q14. How do you serve HDFS texts, images, and .flv videos smoothly inside modern browsers?  `[Pablo]`
 
-Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode over WebHDFS and follows the server-side HTTP 307 redirect directly to the hosting DataNode (qjh000 or qjh002). For Top-5 cards, text previews are fetched from WebHDFS and images are proxied via FastAPI /api/media with header X-Storage-Source: hdfs (which works cleanly over single-port SSH tunneling). Because browsers dropped Flash/FLV, .flv files are downloaded from HDFS, losslessly remuxed via ffmpeg -c copy -movflags +faststart (no re-encoding), cached by SHA-256 hash in /tmp/ddb_mp4_cache, and streamed via Starlette FileResponse with HTTP 206 byte-range support (X-Storage-Source: hdfs->mp4_copy).
+Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode over WebHDFS and follows the server-side HTTP 307 redirect directly to the hosting DataNode (qjh000 or qjh002). The 16.6–32.1 ms cold Top-5 latency (0.19–0.36 ms cached) measures the /api/popular/top5 response itself (DB join + WebHDFS text previews + media references). Images are fetched separately via FastAPI /api/media with header X-Storage-Source: hdfs (compatible with single-port SSH tunneling). Because browsers dropped Flash/FLV, .flv files are downloaded from HDFS, losslessly remuxed via ffmpeg -c copy -movflags +faststart (no re-encoding), cached by SHA-256 hash in /tmp/ddb_mp4_cache, and streamed separately via Starlette FileResponse with HTTP 206 byte-range support (X-Storage-Source: hdfs->mp4_copy).
 
 ### 4. Cross-Host High Availability, GTID Trade-offs & Elastic Scaling
 

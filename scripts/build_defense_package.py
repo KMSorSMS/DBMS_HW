@@ -475,8 +475,8 @@ def build_deck(lang: str):
     add_kpi(
         s9, 8.84, 5.20, 3.91, 1.16,
         "16.6–32.1 ms",
-        tr(lang, "Cold Top-5 → 0.19–0.36 ms Cached", "Top-5 冷查 → Redis 缓存 0.2 ms"),
-        "Daily→DBMS1 · Wk/Mo→DBMS2",
+        tr(lang, "Query + Previews (→ 0.2 ms Cached)", "查询与正文预览（→ 缓存 0.2 ms）"),
+        tr(lang, "Daily→DBMS1 · Video streamed separately", "日→DBMS1 · 图片/视频单独流式传输"),
         C_DARK_CARD, C_DARK_BDR, C_SKY, label_col=C_WHITE, sub_col=C_SLATE_DK, hero_sz=23, font_name=font,
     )
     set_notes(s9, [f"Notes — {m9['speaker']} ({m9['time']})", m9["spoken"], "", f"Sources: {m9['sources']}"])

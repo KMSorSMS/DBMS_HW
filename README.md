@@ -29,7 +29,7 @@ The [December 22 lab snapshot](report/verified_revision_results.json) records th
 | Writes and migration | 2.34 s for a full Be-Read rebuild. Adding DBMS3 moved 11,022 rows in 900.8 ms. Returning them took 1,007.9 ms. Requests wait during a move. |
 | DBMS1 container stop | 2.21 s from the first failed request to a verified read, including 24.83 ms promotion. Subsequent failback took 1.19 s. The video shows a separate simulation. Asynchronous replication can lose recent writes. |
 
-All **36 / 36** local regression tests pass (`0.35 s`), and post-PR2 live cluster checks (`smoke_test.py`, `check_replicas.py`, and paired `compare_q4.py`) were re-verified on `qjh000` and `qjh002` on December 23 (`1,029.4×`, identical ordered top-20 rows). The decks and scripts can be rebuilt deterministically from `scripts/defense_content.py` via `scripts/render_slide_diagrams.py` and `scripts/build_defense_package.py`.
+All **36 / 36** local regression tests pass (`0.35 s`), and post-PR2 live cluster checks (`smoke_test.py`, `check_replicas.py`, and paired `compare_q4.py`) were re-verified on `qjh000` and `qjh002` on December 23 (`1,029.4×`, identical ordered top-20 rows; raw results in [post_pr2_verification_2026_12_23.json](report/post_pr2_verification_2026_12_23.json)). The decks and scripts can be rebuilt deterministically from `scripts/defense_content.py` via `scripts/render_slide_diagrams.py` and `scripts/build_defense_package.py`.
 
 ```bash
 python3 -m pip install -r docker/coordinator/requirements.txt

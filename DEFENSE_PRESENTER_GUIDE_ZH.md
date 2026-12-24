@@ -85,9 +85,9 @@ Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication,
 Fast local joins require synchronized science copies. For any two-site write—like a science article or a read updating dual Be-Read rows—the coordinator acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, and recovery checks server UUIDs and receipts. Single-site inserts take 17 milliseconds, dual-site reads with Be-Read updates take 44 milliseconds, and a full XA Be-Read rebuild finishes in 2.34 seconds.
 
 ### 04:18–04:53   9. 30,496 Verified HDFS Files & Top-5 Media Streaming
-> *左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由 + 307/206 流式播放 + 冷热延迟。*
+> *左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由、17–32 ms 为查询与正文预览耗时，图片与 HTTP 206 视频单独流式传输。*
 
-MySQL stores only media references while HDFS serves every byte. With local fallback disabled, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, join Be-Read and Article, and serve media and HTTP 206 video in 17 to 32 milliseconds cold, or under 0.4 cached.
+MySQL stores only media references while HDFS serves every byte. With local fallback off, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, returning results and text previews in 17 to 32 milliseconds cold, or under 0.4 cached, while images and HTTP 206 video stream separately.
 
 ### 04:53–05:29   10. Real Outage Auto-Failover in 2.21 Seconds
 > *语气自信客观：先给真实宕机 2.21 s / 24.83 ms / 1.19 s 时间线，再坦诚点出异步 GTID 权衡与视频模拟切换的区别。*
@@ -179,7 +179,7 @@ Q4 对照实验全程关闭 Redis（热身后交替 10 组并逐次核对 20 行
 
 #### Q14. 现代浏览器不支持 .flv，系统如何高效分发 HDFS 中的正文、图片与视频？  `[Pablo]`
 
-在服务端，HDFSClient.download_bytes 访问 NameNode 后跟随服务端 WebHDFS HTTP 307 重定向直连对应 DataNode（qjh000 或 qjh002）拉取字节流。Top-5 正文从 WebHDFS 读取，图片经 FastAPI /api/media 代理返回（附带 X-Storage-Source: hdfs 响应头，且天然兼容单端口 SSH 隧道）。针对浏览器不支持的 .flv 视频，协调器下载后用 ffmpeg -c copy -movflags +faststart 无损重封装为 faststart MP4（不重新编码），按 SHA-256 哈希缓存在 /tmp/ddb_mp4_cache，并通过 Starlette FileResponse 提供 HTTP 206 字节范围流式播放（X-Storage-Source: hdfs->mp4_copy）。
+在服务端，HDFSClient.download_bytes 访问 NameNode 后跟随服务端 WebHDFS HTTP 307 重定向直连对应 DataNode（qjh000 或 qjh002）拉取字节流。Top-5 的 16.6–32.1 ms 冷查耗时（缓存 0.19–0.36 ms）测量的是 /api/popular/top5 接口本身（DB 连接 + WebHDFS 正文预览 + 媒体路径）；图片通过 FastAPI /api/media 单独拉取（附带 X-Storage-Source: hdfs 响应头，兼容单端口 SSH 隧道）。针对浏览器不支持的 .flv 视频，协调器下载后用 ffmpeg -c copy -movflags +faststart 无损重封装为 faststart MP4（不重新编码），按 SHA-256 哈希缓存在 /tmp/ddb_mp4_cache，再通过 Starlette FileResponse 单独以 HTTP 206 字节范围流式播放（X-Storage-Source: hdfs->mp4_copy）。
 
 ### 四、跨主机高可用、GTID 权衡与弹性扩缩容
 

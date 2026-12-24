@@ -244,13 +244,12 @@ MAIN_SLIDES = [
         "subtitle_zh": "禁用本地回退严格走 WebHDFS 跨机双副本，结合时间粒度分片榜单与 HTTP 206 无损视频流。",
         "spoken": (
             "MySQL stores only media references while HDFS serves every byte. "
-            "With local fallback disabled, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: "
+            "With local fallback off, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: "
             "15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. "
-            "Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, join Be-Read and Article, "
-            "and serve media and HTTP 206 video in 17 to 32 milliseconds cold, or under 0.4 cached."
+            "Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, returning results and text previews in 17 to 32 milliseconds cold, or under 0.4 cached, while images and HTTP 206 video stream separately."
         ),
-        "cue_zh": "左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由 + 307/206 流式播放 + 冷热延迟。",
-        "sources": "report/verified_revision_results.json (hdfs_manifest_audit); report/report_and_manual.tex (F4 Top-5: 16.6–32.1 ms cold, 0.19–0.36 ms cached).",
+        "cue_zh": "左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由、17–32 ms 为查询与正文预览耗时，图片与 HTTP 206 视频单独流式传输。",
+        "sources": "report/verified_revision_results.json (hdfs_manifest_audit); report/report_and_manual.tex (F4 Top-5 API query + text previews: 16.6–32.1 ms cold, 0.19–0.36 ms cached; images & HTTP 206 video streamed separately).",
     },
     {
         "num": 10,
@@ -541,9 +540,9 @@ QA_GROUPS = [
                 "num": 14,
                 "owner": "Pablo",
                 "q_en": "How do you serve HDFS texts, images, and .flv videos smoothly inside modern browsers?",
-                "a_en": "Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode over WebHDFS and follows the server-side HTTP 307 redirect directly to the hosting DataNode (qjh000 or qjh002). For Top-5 cards, text previews are fetched from WebHDFS and images are proxied via FastAPI /api/media with header X-Storage-Source: hdfs (which works cleanly over single-port SSH tunneling). Because browsers dropped Flash/FLV, .flv files are downloaded from HDFS, losslessly remuxed via ffmpeg -c copy -movflags +faststart (no re-encoding), cached by SHA-256 hash in /tmp/ddb_mp4_cache, and streamed via Starlette FileResponse with HTTP 206 byte-range support (X-Storage-Source: hdfs->mp4_copy).",
+                "a_en": "Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode over WebHDFS and follows the server-side HTTP 307 redirect directly to the hosting DataNode (qjh000 or qjh002). The 16.6–32.1 ms cold Top-5 latency (0.19–0.36 ms cached) measures the /api/popular/top5 response itself (DB join + WebHDFS text previews + media references). Images are fetched separately via FastAPI /api/media with header X-Storage-Source: hdfs (compatible with single-port SSH tunneling). Because browsers dropped Flash/FLV, .flv files are downloaded from HDFS, losslessly remuxed via ffmpeg -c copy -movflags +faststart (no re-encoding), cached by SHA-256 hash in /tmp/ddb_mp4_cache, and streamed separately via Starlette FileResponse with HTTP 206 byte-range support (X-Storage-Source: hdfs->mp4_copy).",
                 "q_zh": "现代浏览器不支持 .flv，系统如何高效分发 HDFS 中的正文、图片与视频？",
-                "a_zh": "在服务端，HDFSClient.download_bytes 访问 NameNode 后跟随服务端 WebHDFS HTTP 307 重定向直连对应 DataNode（qjh000 或 qjh002）拉取字节流。Top-5 正文从 WebHDFS 读取，图片经 FastAPI /api/media 代理返回（附带 X-Storage-Source: hdfs 响应头，且天然兼容单端口 SSH 隧道）。针对浏览器不支持的 .flv 视频，协调器下载后用 ffmpeg -c copy -movflags +faststart 无损重封装为 faststart MP4（不重新编码），按 SHA-256 哈希缓存在 /tmp/ddb_mp4_cache，并通过 Starlette FileResponse 提供 HTTP 206 字节范围流式播放（X-Storage-Source: hdfs->mp4_copy）。",
+                "a_zh": "在服务端，HDFSClient.download_bytes 访问 NameNode 后跟随服务端 WebHDFS HTTP 307 重定向直连对应 DataNode（qjh000 或 qjh002）拉取字节流。Top-5 的 16.6–32.1 ms 冷查耗时（缓存 0.19–0.36 ms）测量的是 /api/popular/top5 接口本身（DB 连接 + WebHDFS 正文预览 + 媒体路径）；图片通过 FastAPI /api/media 单独拉取（附带 X-Storage-Source: hdfs 响应头，兼容单端口 SSH 隧道）。针对浏览器不支持的 .flv 视频，协调器下载后用 ffmpeg -c copy -movflags +faststart 无损重封装为 faststart MP4（不重新编码），按 SHA-256 哈希缓存在 /tmp/ddb_mp4_cache，再通过 Starlette FileResponse 单独以 HTTP 206 字节范围流式播放（X-Storage-Source: hdfs->mp4_copy）。",
             },
         ],
     },
