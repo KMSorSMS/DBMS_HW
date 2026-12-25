@@ -554,7 +554,11 @@ def write_guides_and_pdfs():
     tmp_dir = Path("/tmp/ddb_defense_docs")
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    for lang in ("EN", "ZH"):
+    # Build EN guide here; delegate rich beginner-friendly ZH tutorial handbook to scripts/build_zh_handbook.py
+    import build_zh_handbook  # noqa: E402
+    build_zh_handbook.main()
+
+    for lang in ("EN",):
         lines = []
         if lang == "EN":
             lines.append(f"# {dc.META['title_en']}")

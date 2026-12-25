@@ -120,7 +120,7 @@ The physical table holds 4,500 science rows on DBMS1 and 10,000 rows (4,500 scie
 
 #### Q3. How do you compute a distributed AVG, GROUP BY, or OFFSET/LIMIT accurately across shards?  `[Pablo]`
 
-For AVG, each shard returns a partial SUM and non-null COUNT, and the coordinator divides the global sum by the global count—never averaging shard averages. For GROUP BY, each shard aggregates locally and the coordinator merges groups by key. For global ORDER BY + OFFSET/LIMIT or DISTINCT, _scatter_sql strips LIMIT and OFFSET on the shard queries whenever OFFSET, DISTINCT, or multi-shard aggregation is present, fetching matching candidates per shard before global deduplication, sorting, and final slicing (only plain LIMIT k without OFFSET or DISTINCT is pushed per shard).
+For AVG, each shard returns a partial SUM and non-null COUNT, and the coordinator divides the global sum by the global count—never averaging shard averages. For GROUP BY and multi-shard aggregates, _exec_distributed_aggregation pushes partial aggregation down to each shard and merges groups globally without fetching raw rows. For global ORDER BY + OFFSET/LIMIT or DISTINCT, _scatter_sql strips LIMIT and OFFSET on the shard queries whenever OFFSET or DISTINCT is present, fetching matching candidates per shard before global deduplication, sorting, and final slicing (only plain LIMIT k without OFFSET or DISTINCT is pushed per shard).
 
 #### Q4. Why did the hybrid Q4 plan take 7.40 s without using an IN-list semijoin, and can every query get 1,030.7×?  `[Pablo]`
 
@@ -138,7 +138,7 @@ We support single- and multi-table SELECT with WHERE, JOIN, GROUP BY, COUNT/SUM/
 
 #### Q7. What happens if the coordinator crashes during XA 2PC, and isn't the SQLite journal a single point of failure?  `[Pablo]`
 
-Before the coordinator durably persists the 'pending' commit=true decision to its SQLite journal (PRAGMA synchronous=FULL), any crash rolls back prepared XA branches cleanly on restart. Once commit=true is durable, startup recovery MUST finish XA COMMIT on every participant—using each node's @@server_uuid, XA RECOVER, and the in-branch ddb_xa_receipt row to verify whether a branch already committed before the crash. If a participant is unreachable or evidence is missing, the coordinator deliberately blocks new writes rather than guessing (classic 2PC blocking property). Yes, single-node SQLite on one coordinator is a coordinator SPOF; in production we would replicate the transaction log and fragment catalog over Raft/etcd.
+Before XA START, the coordinator writes a 'pending' (commit=false) record to its SQLite journal (PRAGMA synchronous=FULL); any crash before all prepares finish rolls back prepared XA branches cleanly on restart. Once all XA PREPARE calls succeed and SQLite durably updates the record to commit=true, startup recovery MUST finish XA COMMIT on every participant—using each node's @@server_uuid, XA RECOVER, and the in-branch ddb_xa_receipt row to verify whether a branch already committed before the crash. If a participant is unreachable or evidence is missing, the coordinator deliberately blocks all service (reads, writes, and /api/health HTTP 503) rather than guessing (classic 2PC blocking property). Yes, single-node SQLite on one coordinator is a coordinator SPOF; in production we would replicate the transaction log and fragment catalog over Raft/etcd.
 
 #### Q8. How does MySQL 8.0 XA PREPARE interact with GTID failover? Could failover orphan or lose a prepared branch?  `[Pablo]`
 
@@ -156,7 +156,7 @@ Every Read INSERT, UPDATE, or DELETE atomically updates the affected Be-Read row
 
 #### Q11. How are Top-5 popular articles ranked, and how are ties broken?  `[Pablo]`
 
-Read records are grouped by daily, weekly, or monthly timestamp bucket across both shards via two-phase aggregation. Articles are ranked descending by read count, then descending by agree count, and finally ascending by numeric article ID for deterministic tie-breaking. Querying Daily Top-5 routes to DBMS1 (117 buckets), while Weekly (17) and Monthly (5) route to DBMS2, joining Popular-Rank ⋈ Be-Read ⋈ Article.
+Read records are grouped by daily, weekly, or monthly timestamp bucket across both shards via two-phase aggregation. Articles are ranked descending by read event count (COUNT(*)), then descending by agree count, and finally ascending by numeric article ID for deterministic tie-breaking. The Popular-Rank lookup routes Daily (117 buckets) strictly to DBMS1 and Weekly (17) / Monthly (5) strictly to DBMS2, then fetches matching Be-Read and Article details from their owning shards.
 
 #### Q12. How did you prove all 30,496 media files actually live in HDFS rather than falling back to local disk?  `[Liam / Pablo]`
 
@@ -168,17 +168,17 @@ The logical sum of all 30,496 files is 15.57 GiB (16,721,884,904 bytes). With re
 
 #### Q14. How do you serve HDFS texts, images, and .flv videos smoothly inside modern browsers?  `[Pablo]`
 
-Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode over WebHDFS and follows the server-side HTTP 307 redirect directly to the hosting DataNode (qjh000 or qjh002). The 16.6–32.1 ms cold Top-5 latency (0.19–0.36 ms cached) measures the /api/popular/top5 response itself (DB join + WebHDFS text previews + media references). Images are fetched separately via FastAPI /api/media with header X-Storage-Source: hdfs (compatible with single-port SSH tunneling). Because browsers dropped Flash/FLV, .flv files are downloaded from HDFS, losslessly remuxed via ffmpeg -c copy -movflags +faststart (no re-encoding), cached by SHA-256 hash in /tmp/ddb_mp4_cache, and streamed separately via Starlette FileResponse with HTTP 206 byte-range support (X-Storage-Source: hdfs->mp4_copy).
+Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode over WebHDFS and follows the server-side HTTP 307 redirect directly to the hosting DataNode (qjh000 or qjh002). The 16.6–32.1 ms cold Top-5 latency (0.19–0.36 ms cached) measures the /api/analytics/popular/top5 response itself (DB join + WebHDFS text previews + media references). Images are fetched separately via FastAPI /api/media/article/{aid}/{filename} with header X-Storage-Source: hdfs (compatible with single-port SSH tunneling). Because browsers dropped Flash/FLV, .flv files are downloaded from HDFS, losslessly remuxed via ffmpeg -c copy -movflags +faststart (no re-encoding), cached by SHA-256 hash in /tmp/ddb_mp4_cache, and streamed separately via Starlette FileResponse with HTTP 206 byte-range support (X-Storage-Source: hdfs->mp4_copy).
 
 ### 4. Cross-Host High Availability, GTID Trade-offs & Elastic Scaling
 
 #### Q15. Why does the demo video show 28.1 ms while the closing card says Sim 39 ms and Slide 10 says 2.21 s and 24.83 ms?  `[Pablo]`
 
-Three distinct measurements: (1) 28.1 ms is the live UI-triggered simulated promotion captured during video recording (and 38.7 ms is the median of the Dec 22 simulated benchmark shown on the closing card)—both skip failure detection while MySQL stays up. (2) 2.21 s (2,206.2 ms) is the separate real outage test where we ran docker stop ddb-dbms1 on qjh000: 1.54 s heartbeat detection (two missed 1.5 s sweeps + confirmation probe) plus 24.83 ms standby promotion until the first verified read of 5,957 Beijing users succeeded on qjh002. (3) 1.19 s is the subsequent GTID-fenced failback. (Similarly, the live video captures a 2.12 s Be-Read rebuild vs. the 2.34 s Dec 22 benchmark snapshot—normal run-to-run variance on two separate runs.)
+Three distinct measurements: (1) 28.1 ms is the live UI-triggered simulated promotion captured during video recording (and 38.7 ms is the median of the Dec 22 simulated benchmark shown on the closing card)—both skip failure detection while MySQL stays up. (2) 2.21 s (2,206.2 ms) is the separate real outage test where we ran docker stop ddb-dbms1 on qjh000: 1.54 s from the first missed probe to promotion start (one 1.5 s sweep interval + second miss + confirmation probe) plus 24.83 ms standby promotion until the first verified read of 5,957 Beijing users succeeded on qjh002. (3) 1.19 s is the subsequent GTID-fenced failback. (Similarly, the live video captures a 2.12 s Be-Read rebuild vs. the 2.34 s Dec 22 benchmark snapshot—normal run-to-run variance on two separate runs.)
 
 #### Q16. Why use asynchronous GTID replication instead of MySQL Semi-Sync or Group Replication (Paxos)? Could an acknowledged write be lost?  `[Pablo]`
 
-Yes—with asynchronous GTID, if a primary crashes abruptly before shipping its latest binlog event to the standby, that acknowledged commit can be lost (RPO > 0), and a network partition requires external fencing to prevent split-brain writes. We chose async GTID deliberately for two reasons: (1) MySQL Group Replication (Paxos) requires at least 3 independent failure domains for quorum, whereas we have 2 physical hosts; (2) Semi-Sync adds a synchronous cross-host RTT to every single commit and XA phase. On failback, we verify GTID_SUBSET before re-routing so diverged histories are caught instead of silently overwritten.
+Yes—with asynchronous GTID, if a primary crashes abruptly before shipping its latest binlog event to the standby, that acknowledged commit can be lost (RPO > 0), and a network partition requires external fencing to prevent split-brain writes. We chose async GTID deliberately for two reasons: (1) MySQL Group Replication (Paxos) requires at least 3 independent failure domains for quorum, whereas we have 2 physical hosts; (2) Semi-Sync adds a synchronous cross-host RTT to every single commit and XA phase. On failback, we first check GTID_SUBSET(old_primary, standby) to catch any divergent history on the returning primary, and only then replicate from the promoted standby and block on WAIT_FOR_EXECUTED_GTID_SET until all failover writes are caught up.
 
 #### Q17. Does this system survive losing an entire physical host—like unplugging qjh000?  `[Liam / Pablo]`
 
@@ -186,7 +186,7 @@ Stopping a MySQL primary container (dbms1 or dbms2) recovers automatically in ~2
 
 #### Q18. What exactly moved when adding DBMS3, and how is that different from cross-DC migration?  `[Pablo]`
 
-We implemented both levels of migration. First, elastic scaling (+DBMS3 in 900.8 ms / -DBMS3 drain in 1,007.9 ms) moves four paired fragments totaling 11,022 rows between DBMS2 and DBMS3 (both on qjh002): article_technology (5,500), beread_technology (5,500), popular_weekly (17), and popular_monthly (5). Keeping article_technology and beread_technology together preserves local Article ⋈ Be-Read joins. Second, true cross-datacenter migration (qjh000 ↔ qjh002) is demonstrated by UPDATE user SET region='Hong Kong', which atomically moves the User row and all derived user_read rows across hosts in 49.0 ms via XA 2PC.
+We implemented both levels of migration. First, elastic scaling (+DBMS3 in 900.8 ms / -DBMS3 drain in 1,007.9 ms) moves four paired fragments totaling 11,022 rows between DBMS2 and DBMS3 (both on qjh002): article_technology (5,500), beread_technology (5,500), popular_weekly (17), and popular_monthly (5). Keeping article_technology and beread_technology together preserves local Article ⋈ Be-Read joins. Second, true cross-datacenter migration (qjh000 ↔ qjh002) is demonstrated by UPDATE user SET region='Hong Kong' WHERE uid='...', which atomically moves the User row and all derived user_read rows across hosts in 49.0 ms via XA 2PC.
 
 #### Q19. How do you prevent concurrent writes from being lost or deleted during fragment migration—and what survives a coordinator restart?  `[Pablo]`
 
@@ -194,9 +194,9 @@ OperationGate drains in-flight requests and pauses new traffic for the sub-secon
 
 ### 5. Bulk Load, Verification & Team Engineering
 
-#### Q20. Why did you choose LOAD DATA INFILE over batched INSERT, and how does bulk load durability differ from online XA?  `[Liam]`
+#### Q20. Why did you choose LOAD DATA LOCAL INFILE over batched INSERT, and how does bulk load durability differ from online XA?  `[Liam]`
 
-Parallel LOAD DATA INFILE ingested all 1.02 million rows in 18.22 s (57,277 reads/s)—1.26× faster than batched multi-row INSERT (23.02 s, a 21% shorter load time) by bypassing SQL parsing overhead. Bulk load is designed as an offline maintenance initialization step before serving traffic: if interrupted mid-load, operators truncate and rerun cleanly before running Be-Read and Popular-Rank rebuilds, whereas online DML uses strict XA 2PC.
+Parallel LOAD DATA LOCAL INFILE ingested all 1.02 million rows in 18.22 s (57,277 reads/s)—1.26× faster than batched multi-row INSERT (23.02 s, a 21% shorter load time) by bypassing SQL parsing overhead. Bulk load is designed as an offline maintenance initialization step before serving traffic: if interrupted mid-load, operators truncate and rerun cleanly before running Be-Read and Popular-Rank rebuilds, whereas online DML uses strict XA 2PC.
 
 #### Q21. How did you verify system correctness across both unit tests and the live two-host cluster?  `[Liam]`
 
