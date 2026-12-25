@@ -142,7 +142,7 @@ Before XA START, the coordinator writes a 'pending' (commit=false) record to its
 
 #### Q8. How does MySQL 8.0 XA PREPARE interact with GTID failover? Could failover orphan or lose a prepared branch?  `[Pablo]`
 
-Excellent question. In MySQL 8.0, a prepared-but-uncommitted XA transaction holds row locks and writes an XA PREPARE event into the binary log, but is not yet committed on the primary or standby. Therefore, before promoting a standby, cluster_manager.py explicitly executes XA RECOVER on the standby and aborts automatic promotion if unresolved prepared XA branches exist, preventing split-brain transaction state. Additionally, transactions.py pins each XA participant by @@server_uuid so recovery never commits a transaction intended for a primary onto a different promoted server.
+Excellent question. In MySQL 8.0, a prepared-but-uncommitted XA transaction holds row locks and writes an XA PREPARE event into the binary log, but is not yet committed on the primary or standby. Therefore, before promoting a standby, cluster_manager.py explicitly drains received GTIDs and executes XA RECOVER on the standby—aborting automatic promotion if any unresolved prepared XA branches exist, preventing orphaned prepared branches and cross-site transaction divergence. Additionally, transactions.py pins each XA participant by @@server_uuid so recovery never commits a transaction intended for a primary onto a different promoted server.
 
 #### Q9. Why use a global OperationGate write lock instead of per-shard locking, and why did XA writes rise from ~2 ms to 44–49 ms?  `[Pablo]`
 
