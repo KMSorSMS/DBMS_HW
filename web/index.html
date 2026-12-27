@@ -115,6 +115,148 @@
     }
     .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
 
+    .sql-workbench {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.92fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .sql-workbench { grid-template-columns: 1fr; }
+    }
+    .sql-sidebar {
+      position: sticky;
+      top: 74px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+    }
+    .sql-cat {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 12px 0 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sql-cat:first-of-type { margin-top: 4px; }
+    .example-card {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      transition: border-color 0.15s;
+    }
+    .example-card:hover { border-color: var(--accent); }
+    .example-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .example-title { font-size: 12px; font-weight: 700; color: var(--text); }
+    .example-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .mini-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .mini-btn.fill { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.45); color: #38bdf8; }
+    .example-sql {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      background: #020617;
+      border-radius: 6px;
+      padding: 6px 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: all;
+      cursor: pointer;
+      line-height: 1.42;
+    }
+    .example-sql:hover { color: #e2e8f0; }
+
+    .sql-workbench > div { min-width: 0; }
+    body.recording-mode .sql-sidebar { display: none !important; }
+    body.recording-mode .sql-workbench { grid-template-columns: minmax(0, 1fr) !important; }
+
+    .opt-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 6px 8px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .opt-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.16s ease;
+      background: rgba(239,68,68,0.14);
+      border: 1.5px solid rgba(239,68,68,0.65);
+      color: #fca5a5;
+    }
+    .opt-pill input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+    .opt-pill .pill-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239,68,68,0.8);
+      flex-shrink: 0;
+    }
+    .opt-pill .pill-state {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(239,68,68,0.28);
+      color: #fecaca;
+    }
+    .opt-pill .pill-state::after { content: "OFF"; }
+    .opt-pill:has(input:checked) {
+      background: rgba(34,197,94,0.16);
+      border-color: rgba(34,197,94,0.78);
+      color: #dcfce7;
+      box-shadow: 0 0 12px rgba(34,197,94,0.22);
+    }
+    .opt-pill:has(input:checked) .pill-dot {
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34,197,94,0.9);
+    }
+    .opt-pill:has(input:checked) .pill-state {
+      background: #22c55e;
+      color: #052e16;
+    }
+    .opt-pill:has(input:checked) .pill-state::after { content: "ON"; }
+
     pre {
       background: #020617; border: 1px solid var(--border); border-radius: 8px;
       padding: 12px; overflow-x: auto; font-size: 12px; color: #cbd5e1; margin: 8px 0 0;
@@ -243,46 +385,61 @@
 
     <!-- TAB 2: SQL WORKBENCH -->
     <section id="tab-sql" class="tab">
-      <div class="card" style="margin-bottom:16px;">
-        <h2>Distributed SQL Query &amp; DML Workbench</h2>
-        <div class="presets">
-          <button class="preset-btn" onclick="setSql(`SELECT uid, name, region, dept, obtainedCredits FROM user WHERE region = 'Beijing' LIMIT 15`)">Pruned: Beijing Users</button>
-          <button class="preset-btn" onclick="setSql(`SELECT aid, title, category, language, authors FROM article WHERE category = 'science' LIMIT 15`)">Replica: Science Articles</button>
-          <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, r.aid, r.readTimeLength, r.agreeOrNot FROM user u JOIN user_read r ON u.uid = r.uid WHERE u.region = 'Hong Kong' AND r.agreeOrNot = 1 LIMIT 20`)">Co-located JOIN: User &bowtie; Read</button>
-          <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 AND a.category = 'science' LIMIT 20`)">Replica-Aware 3-Way JOIN</button>
-          <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20`)">Cross-Shard 3-Way JOIN</button>
-          <button class="preset-btn" onclick="setSql(`SELECT region, COUNT(*) AS user_cnt, AVG(obtainedCredits) AS avg_credits FROM user GROUP BY region`)">Distributed GROUP BY Agg</button>
-          <button class="preset-btn" onclick="setSql(`SELECT a.aid, a.title, a.category, b.readNum, b.agreeNum, b.shareNum FROM article a JOIN be_read b ON a.aid = b.aid ORDER BY b.readNum DESC LIMIT 10`)">Top Articles (Article &bowtie; Be-Read)</button>
-          <button class="preset-btn" onclick="setSql(`INSERT INTO article (timestamp, id, aid, title, category, abstract, articleTags, authors, language, text, image, video) VALUES (1700000000000, 'a99999', '99999', 'Distributed DB Demo', 'science', 'Live replicated insert test', 'tags1', 'author_demo', 'en', 'text_a0.txt', 'image_a0_0.jpg,', '')`)">INSERT Science (Dual Replica)</button>
-          <button class="preset-btn" onclick="setSql(`UPDATE user SET obtainedCredits = 99 WHERE uid = '0'`)">UPDATE User Credits</button>
-        </div>
+      <div class="sql-workbench">
+        <div>
+          <div class="card" style="margin-bottom:16px;">
+            <h2>Distributed SQL Query &amp; DML Workbench</h2>
+            <div class="presets">
+              <button class="preset-btn" onclick="setSql(`SELECT uid, name, region, dept, obtainedCredits FROM user WHERE region = 'Beijing' LIMIT 15`)">Pruned: Beijing Users</button>
+              <button class="preset-btn" onclick="setSql(`SELECT aid, title, category, language, authors FROM article WHERE category = 'science' LIMIT 15`)">Replica: Science Articles</button>
+              <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, r.aid, r.readTimeLength, r.agreeOrNot FROM user u JOIN user_read r ON u.uid = r.uid WHERE u.region = 'Hong Kong' AND r.agreeOrNot = 1 LIMIT 20`)">Co-located JOIN: User &bowtie; Read</button>
+              <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 AND a.category = 'science' LIMIT 20`)">Replica-Aware 3-Way JOIN</button>
+              <button class="preset-btn" onclick="setSql(`SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20`)">Cross-Shard 3-Way JOIN</button>
+              <button class="preset-btn" onclick="setSql(`SELECT region, COUNT(*) AS user_cnt, AVG(obtainedCredits) AS avg_credits FROM user GROUP BY region`)">Distributed GROUP BY Agg</button>
+              <button class="preset-btn" onclick="setSql(`SELECT a.aid, a.title, a.category, b.readNum, b.agreeNum, b.shareNum FROM article a JOIN be_read b ON a.aid = b.aid ORDER BY b.readNum DESC LIMIT 10`)">Top Articles (Article &bowtie; Be-Read)</button>
+              <button class="preset-btn" onclick="setSql(`INSERT INTO article (timestamp, id, aid, title, category, abstract, articleTags, authors, language, text, image, video) VALUES (1700000000000, 'a99999', '99999', 'Distributed DB Demo', 'science', 'Live replicated insert test', 'tags1', 'author_demo', 'en', 'text_a0.txt', 'image_a0_0.jpg,', '')`)">INSERT Science (Dual Replica)</button>
+              <button class="preset-btn" onclick="setSql(`UPDATE user SET obtainedCredits = 99 WHERE uid = '0'`)">UPDATE User Credits</button>
+            </div>
 
-        <textarea id="sql-input">SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20</textarea>
+            <textarea id="sql-input">SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20</textarea>
 
-        <div class="row" style="margin-top:10px; justify-content:space-between;">
-          <div class="row">
-            <label class="toggle-label"><input type="checkbox" id="opt-cache" checked /> Redis Cache</label>
-            <label class="toggle-label"><input type="checkbox" id="opt-pruning" checked /> Partition Pruning</label>
-            <label class="toggle-label"><input type="checkbox" id="opt-pushdown" checked /> Predicate &amp; Join Pushdown</label>
+            <div class="row" style="margin-top:10px; justify-content:space-between;">
+              <div class="opt-bar" id="opt-toggles-bar">
+                <label class="opt-pill" id="pill-pruning"><input type="checkbox" id="opt-pruning" checked /><span class="pill-dot"></span><span>Partition Pruning</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-pushdown"><input type="checkbox" id="opt-pushdown" checked /><span class="pill-dot"></span><span>Pushdown</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-colocated"><input type="checkbox" id="opt-colocated" checked /><span class="pill-dot"></span><span>Local 3-Way Join</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-cache"><input type="checkbox" id="opt-cache" checked /><span class="pill-dot"></span><span>Redis Cache</span><span class="pill-state"></span></label>
+              </div>
+              <div class="row">
+                <button class="btn secondary" onclick="copyCurrentSql()">Copy Input</button>
+                <button class="btn secondary" onclick="flushCache()">Flush Redis Cache</button>
+                <button class="btn" id="btn-run-sql" onclick="runSql()">&#9654; Execute SQL</button>
+              </div>
+            </div>
           </div>
-          <div class="row">
-            <button class="btn secondary" onclick="flushCache()">Flush Redis Cache</button>
-            <button class="btn" id="btn-run-sql" onclick="runSql()">&#9654; Execute SQL</button>
+
+          <div id="sql-plan-card" class="card" style="margin-bottom:16px; display:none;">
+            <h2>Distributed Execution Plan &amp; Performance Breakdown</h2>
+            <div class="row" id="plan-badges" style="margin-bottom:10px;"></div>
+            <div id="plan-subqueries"></div>
+          </div>
+
+          <div id="sql-result-card" class="card" style="display:none;">
+            <h2 id="sql-result-title">Query Result</h2>
+            <div class="table-wrap">
+              <table id="sql-result-table"></table>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="sql-plan-card" class="card" style="margin-bottom:16px; display:none;">
-        <h2>Distributed Execution Plan &amp; Performance Breakdown</h2>
-        <div class="row" id="plan-badges" style="margin-bottom:10px;"></div>
-        <div id="plan-subqueries"></div>
-      </div>
-
-      <div id="sql-result-card" class="card" style="display:none;">
-        <h2 id="sql-result-title">Query Result</h2>
-        <div class="table-wrap">
-          <table id="sql-result-table"></table>
-        </div>
+        <aside class="card sql-sidebar">
+          <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+            <h2 style="margin:0;">SQL Demo Examples</h2>
+            <span class="badge info">Click Fill or Copy</span>
+          </div>
+          <div class="sub" style="margin-bottom:8px;">Click <strong>Fill</strong> to load directly into the editor, or <strong>Copy</strong> to paste anywhere.</div>
+          <div id="sql-examples-list"></div>
+        </aside>
       </div>
     </section>
 
@@ -386,6 +543,188 @@
 
     function setSql(q) {
       document.getElementById('sql-input').value = q;
+    }
+
+    async function copyText(text, label) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast('Copied: ' + label);
+      } catch (err) {
+        setSql(text);
+        showToast('Loaded into editor: ' + label);
+      }
+    }
+
+    function copyCurrentSql() {
+      copyText(document.getElementById('sql-input').value, 'Current SQL input');
+    }
+
+    const SQL_DEMO_GROUPS = [
+      {
+        cat: '1. Pruning, Local Joins & Q4 Benchmark',
+        items: [
+          {
+            title: 'Pruned: Beijing Users (Skips DBMS2)',
+            sql: "SELECT uid, name, region, dept, obtainedCredits FROM user WHERE region = 'Beijing' LIMIT 15",
+          },
+          {
+            title: 'Q4 Benchmark: Science 3-Way Local JOIN',
+            sql: "SELECT u.uid, u.name, a.aid, a.title, a.category, r.id AS read_id FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE a.category = 'science' AND r.agreeOrNot = 1 ORDER BY read_id LIMIT 20",
+          },
+          {
+            title: 'Cross-Shard Hybrid 3-Way JOIN (All Categories)',
+            sql: "SELECT u.uid, u.name, u.region, a.aid, a.title, a.category, r.readTimeLength FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE r.agreeOrNot = 1 LIMIT 20",
+          },
+          {
+            title: 'Co-located 2-Way JOIN (HK User ⋈ Read)',
+            sql: "SELECT u.uid, u.name, u.region, r.aid, r.readTimeLength, r.agreeOrNot FROM user u JOIN user_read r ON u.uid = r.uid WHERE u.region = 'Hong Kong' AND r.agreeOrNot = 1 LIMIT 20",
+          },
+        ],
+      },
+      {
+        cat: '2. Distributed Aggregation & Integrity Checks',
+        items: [
+          {
+            title: 'Logical Article Count (10,000, not 14,500)',
+            sql: "SELECT COUNT(*) AS article_cnt FROM article",
+          },
+          {
+            title: 'User ⋈ Read Integrity Count (1,000,000)',
+            sql: "SELECT COUNT(*) AS joined_reads FROM user u JOIN user_read r ON u.uid = r.uid",
+          },
+          {
+            title: 'GROUP BY Region + Weighted AVG',
+            sql: "SELECT region, COUNT(*) AS user_cnt, AVG(obtainedCredits) AS avg_credits FROM user GROUP BY region",
+          },
+          {
+            title: 'Global ORDER BY + OFFSET / LIMIT Pagination',
+            sql: "SELECT uid, name, region, obtainedCredits FROM user ORDER BY obtainedCredits DESC, uid ASC LIMIT 10 OFFSET 5",
+          },
+          {
+            title: 'Top Articles (Article ⋈ Be-Read)',
+            sql: "SELECT a.aid, a.title, a.category, b.readNum, b.agreeNum, b.shareNum FROM article a JOIN be_read b ON a.aid = b.aid ORDER BY b.readNum DESC LIMIT 10",
+          },
+        ],
+      },
+      {
+        cat: '3. XA 2PC Dual-Replica CRUD (Science)',
+        items: [
+          {
+            title: 'Step 1 · INSERT Science Article (DBMS1 + DBMS2)',
+            sql: "INSERT INTO article (timestamp, id, aid, title, category, abstract, articleTags, authors, language, text, image, video) VALUES (1700000000000, 'a99999', '99999', 'Distributed DB Demo', 'science', 'Live replicated insert test', 'tags1', 'author_demo', 'en', 'text_a0.txt', 'image_a0_0.jpg,', '')",
+          },
+          {
+            title: 'Step 2 · UPDATE Science Article (Both Sites XA)',
+            sql: "UPDATE article SET title = 'Distributed DB Demo (Updated)' WHERE aid = '99999'",
+          },
+          {
+            title: 'Step 3 · Verify Inserted Science Article',
+            sql: "SELECT aid, title, category, authors FROM article WHERE aid = '99999'",
+          },
+          {
+            title: 'Step 4 · DELETE Science Article (XA Cleanup)',
+            sql: "DELETE FROM article WHERE aid = '99999'",
+          },
+        ],
+      },
+      {
+        cat: '4. XA Read + Be-Read Sync & Cross-DC Migration',
+        items: [
+          {
+            title: 'INSERT Read (Auto XA Be-Read Sync on Science aid=0)',
+            sql: "INSERT INTO user_read (timestamp, id, uid, aid, readTimeLength, agreeOrNot, commentOrNot, shareOrNot, commentDetail) VALUES (1700000001000, 'r9999999', '0', '0', 45, 1, 0, 1, '')",
+          },
+          {
+            title: 'DELETE Test Read (Reverts Be-Read Automatically)',
+            sql: "DELETE FROM user_read WHERE id = 'r9999999'",
+          },
+          {
+            title: 'Cross-DC Move · User 0: Beijing → Hong Kong (XA)',
+            sql: "UPDATE user SET region = 'Hong Kong' WHERE uid = '0'",
+          },
+          {
+            title: 'Cross-DC Move Back · User 0: Hong Kong → Beijing',
+            sql: "UPDATE user SET region = 'Beijing' WHERE uid = '0'",
+          },
+        ],
+      },
+      {
+        cat: '5. Failover Probe User (Standby Write & Read-Back)',
+        items: [
+          {
+            title: 'Step 1 · INSERT Probe User (uid=99992, Beijing)',
+            sql: "INSERT INTO user (timestamp, id, uid, name, gender, email, phone, dept, grade, language, region, role, preferTags, obtainedCredits) VALUES (1700000002000, 'u99992', '99992', 'ha_probe_user', 'female', 'probe@ddb.edu', '13800099992', 'CS', 'grade1', 'en', 'Beijing', 'role1', 'tags1', 88)",
+          },
+          {
+            title: 'Step 2 · Verify Probe User After Failback',
+            sql: "SELECT uid, name, region, obtainedCredits FROM user WHERE uid = '99992'",
+          },
+          {
+            title: 'Step 3 · DELETE Probe User (Cleanup)',
+            sql: "DELETE FROM user WHERE uid = '99992'",
+          },
+        ],
+      },
+    ];
+
+    function renderSqlExamples() {
+      const box = document.getElementById('sql-examples-list');
+      if (!box) return;
+      box.replaceChildren();
+      SQL_DEMO_GROUPS.forEach(group => {
+        const hdr = document.createElement('div');
+        hdr.className = 'sql-cat';
+        hdr.textContent = group.cat;
+        box.appendChild(hdr);
+        group.items.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'example-card';
+
+          const head = document.createElement('div');
+          head.className = 'example-head';
+          const title = document.createElement('span');
+          title.className = 'example-title';
+          title.textContent = item.title;
+
+          const acts = document.createElement('div');
+          acts.className = 'example-actions';
+          const btnFill = document.createElement('button');
+          btnFill.className = 'mini-btn fill';
+          btnFill.textContent = 'Fill';
+          btnFill.onclick = () => { setSql(item.sql); showToast('Loaded into SQL editor: ' + item.title); };
+
+          const btnCopy = document.createElement('button');
+          btnCopy.className = 'mini-btn';
+          btnCopy.textContent = 'Copy';
+          btnCopy.onclick = () => copyText(item.sql, item.title);
+
+          acts.appendChild(btnFill);
+          acts.appendChild(btnCopy);
+          head.appendChild(title);
+          head.appendChild(acts);
+
+          const code = document.createElement('div');
+          code.className = 'example-sql';
+          code.textContent = item.sql;
+          code.title = 'Click to fill into SQL editor';
+          code.onclick = () => { setSql(item.sql); showToast('Loaded into SQL editor: ' + item.title); };
+
+          card.appendChild(head);
+          card.appendChild(code);
+          box.appendChild(card);
+        });
+      });
     }
 
     async function refreshMonitor() {
@@ -503,6 +842,7 @@
             enable_cache: document.getElementById('opt-cache').checked,
             enable_pruning: document.getElementById('opt-pruning').checked,
             enable_pushdown: document.getElementById('opt-pushdown').checked,
+            enable_colocated: document.getElementById('opt-colocated').checked,
           }),
         });
         const data = await res.json();
@@ -517,7 +857,7 @@
           <span class="badge info">Target Shards: ${(p.target_shards || []).join(', ') || 'none'}</span>
           ${(p.pruned_shards && p.pruned_shards.length) ? `<span class="badge ok">Pruned: ${p.pruned_shards.join(', ')}</span>` : ''}
           ${p.cache_hit ? `<span class="badge ok">REDIS CACHE HIT</span>` : `<span class="badge">DB Execution</span>`}
-          <span class="badge warn">Total: ${tm.total_ms} ms (Parse ${tm.parse_ms || 0} / Plan ${tm.plan_ms || 0} / DB ${tm.db_ms || 0} / Merge ${tm.merge_ms || 0})</span>
+          <span class="badge warn">${p.cache_hit ? `Total: ${tm.total_ms} ms (Redis O(1) Cache Hit)` : `Total: ${tm.total_ms} ms (Parse ${tm.parse_ms || 0} / Plan ${tm.plan_ms || 0} / DB ${tm.db_ms || 0} / Merge ${tm.merge_ms || 0})`}</span>
         `;
         document.getElementById('plan-subqueries').innerHTML = p.pushed_sql
           ? `<pre>${JSON.stringify(p.pushed_sql, null, 2)}</pre>`
@@ -660,6 +1000,7 @@
     }
 
     // Initial load & periodic auto-refresh
+    renderSqlExamples();
     refreshMonitor();
     setInterval(() => {
       if (document.getElementById('tab-monitor').classList.contains('active')) {

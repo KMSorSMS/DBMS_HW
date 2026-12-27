@@ -2,21 +2,21 @@
 
 Ziwei Yuan (Liam) 2026310771  /  Pablo Biedma 2026380020  /  29 December 2026
 
-Eight-minute defense plan (~7 min 36 sec target, leaving 2+ minutes for professor Q&A inside a 10-minute slot). Liam covers Slides 1–6 (2:18), Pablo covers Slides 7–11 (2:36), then we launch the 2:27 silent English recording on Slide 12: Liam narrates 00:00–01:13 (73 s) and Pablo narrates 01:13–02:27 (74 s). Total speaking time stays balanced ~50/50 (Liam 3:31, Pablo 3:50).
+Eight-minute single-handoff defense plan (~7 min 25 sec target, leaving 2+ minutes for professor Q&A inside a 10-minute slot). Liam runs the entire first half uninterrupted: Slides 1–6 (2:18) + Slide 7 Live Demo Part 1 (0:59 silent video, click to play/pause, hover bottom to scrub). One clean handoff to Pablo, who runs the entire second half: Slides 8–12 (2:36) + Slide 13 Live Demo Part 2 (1:17 silent video, ending on the 9-card scorecard). Total speaking stays balanced ~50/50 (Liam 3:17, Pablo 3:53) with zero mid-video scrubbing or back-and-forth handoffs.
 
-Slides 6–11 embed auto-looping live demo GIFs directly beside each mechanism diagram. Slide 12 holds the full 02:27 silent recording (click in PowerPoint Slide Show; backup: [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)).
+Slides 6 and 8–12 embed auto-looping live demo GIFs directly beside each mechanism diagram. Slide 7 ([Part 1, 00:59](demo_walkthrough_en_part1_liam.mp4)) and Slide 13 ([Part 2, 01:17](demo_walkthrough_en_part2_pablo.mp4)) hold interactive offline videos (click to play/pause, hover bottom to scrub; full backup: [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)).
 
 | Segment | Speaker | Clock | Duration |
 |---|---|---|---|
 | Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–02:18 | 2m 18s |
-| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 02:18–04:54 | 2m 36s |
-| Slide 12 Full Demo Part 1 (Monitor, SQL, Be-Read, Daily Top-5 + Video) | Ziwei Yuan (Liam) | Video 00:00–01:13 | 1m 13s |
-| Slide 12 Full Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3) | Pablo Biedma | Video 01:13–02:27 | 1m 14s |
-| **Total (including ~15 s slide/video transition buffer)** | **~50/50 Split** | **~07:36** | **≤ 8:00 (+2m Q&A)** |
+| Slide 7 · Live Demo Part 1 (Monitor, Q4 3-Step Showdown, Be-Read, HDFS Video) | Ziwei Yuan (Liam) | 02:18–03:17 | 0m 59s |
+| Slides 8–12 (Q4 Why, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 03:17–05:53 | 2m 36s |
+| Slide 13 · Live Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3, Scorecard) | Pablo Biedma | 05:53–07:10 | 1m 17s |
+| **Total (Single Handoff after Slide 7 + ~15 s transition buffer)** | **~50/50 Split** | **~07:25** | **≤ 8:00 (+2m Q&A)** |
 
 ## Liam   /   Main Talk (Slides 1–6 · 00:00–02:18)
 
-Begin on Slide 1. At the end of Slide 6, hand over smoothly to Pablo and advance to Slide 7.
+Begin on Slide 1. After Slide 6, advance directly to Slide 7 and play your Part 1 video (single handoff to Pablo happens at the end of Slide 7!).
 
 ### 00:00–00:15   1. A Distributed Database for Article Readership
 
@@ -40,69 +40,69 @@ Parallel LOAD DATA ingests 1.02 million rows in 18.22 seconds across both hosts.
 
 ### 01:55–02:18   6. Real-Time Telemetry Across All Five Nodes
 
-Our live Web Console verifies all five MySQL nodes at zero-second GTID lag, our 11-fragment catalog, and both HDFS DataNodes at 30,496 blocks. Next, Pablo will cover query optimization, XA transactions, verified HDFS media, real failover, and elastic scaling.
+Our live Web Console verifies all five MySQL nodes at zero-second GTID lag, our 11-fragment catalog, and both HDFS DataNodes at 30,496 blocks. Before I hand over to Pablo, let's watch the first half of our live demo on our two lab servers.
 
-## Liam   /   Demo Narration (Slide 12 · Video 00:00–01:13)
+## Liam   /   Live Demo Part 1 (Slide 7 · Video 00:00–00:59)
 
-Start the video clock at playback. Follow the exact on-screen triggers below and hand over to Pablo cleanly by 01:11–01:13.
+Click the video on Slide 7 to play/pause (hover bottom edge to scrub freely). Hand over to Pablo once the HDFS video finishes at 00:59.
 
-**00:00** *[Intro banner fades into Tab 1]*  You're looking at our two live lab servers. Let's start with the monitor.
+**00:00** *[Opening card fades into Tab 1 Cluster Monitor]*  Here are our two live lab servers, starting with the monitor.
 
-**00:07** *[Green spotlight on 5-node table & fragment catalog]*  Here are both primaries and their cross-host GTID standbys at zero-second lag. Below are the 11 fragment owners and both 30,496-block HDFS nodes.
+**00:05** *[5-node table (0s GTID lag) -> 11-fragment catalog & 30,496-block HDFS]*  Here are both primaries and their cross-host GTID standbys at zero-second lag, followed by our 11-fragment catalog and both 30,496-block HDFS nodes.
 
-**00:21** *[Tab 2 SQL Workbench — checkboxes toggle OFF then ON]*  In the SQL Workbench, toggling optimizations off and on shows the plan shift—separate from our paired Q4 benchmark.
+**00:18** *[Tab 2 Q4 Step 1 — Local 3-Way OFF & Redis OFF (red pills -> 6,840.6 ms Hybrid card)]*  Same Q4 query, both switches off: the hybrid baseline takes 6.8 seconds.
 
-**00:32** *[Blue Beijing pruning box → science 3-way → Redis HIT]*  A Beijing filter skips DBMS2. For science, both sites join locally, and repeating the query hits Redis.
+**00:24** *[Q4 Step 2 — Flip ONLY Local 3-Way Join ON (green pill, Redis still RED -> 6.2 ms, 1,099x!)]*  Local three-way join on—Redis still off—six milliseconds, over 1,000× faster.
 
-**00:47** *[Orange HYBRID box for all-category join]*  Adding technology triggers our hybrid cross-shard join.
+**00:30** *[Q4 Step 3 — Flip Redis Cache ON -> Repeat click hits Redis (2.65 ms cyan card)]*  Turn Redis on, and a repeat hits our O(1) cache in 2.6 milliseconds.
 
-**00:53** *[Tab 2 GROUP BY region (5,957 & 4,043)]*  Next, two-phase pushdown merges the regional counts.
+**00:36** *[Bonus checks: Beijing Pruning (skips DBMS2) -> Two-Phase GROUP BY region]*  Next, a Beijing filter prunes DBMS2 completely, and two-phase pushdown merges exact regional counts and averages.
 
-**00:57** *[Tab 4 green Be-Read rebuild completes (2.12 s)]*  Be-Read rebuilds from one million reads in 2.1 seconds.
+**00:44** *[Tab 4 Be-Read 1M-row XA rebuild completes (2.18 s)]*  Be-Read rebuilds from one million reads in about two seconds.
 
-**01:01** *[Tab 3 Daily Top-5 loads with text & images]*  Daily Top-5 loads on DBMS1 with strict HDFS media.
+**00:49** *[Tab 3 Daily Top-5 (DBMS1) loads strict HDFS text & images]*  Daily Top-5 hits DBMS1 with HDFS text and images.
 
-**01:05** *[Tab 3 live HDFS video begins playing]*  This video streams live from HDFS. Next, Pablo takes over.
+**00:53** *[Live HDFS video plays (00:53–00:59) -> SINGLE HANDOFF to Pablo!]*  This video streams live from HDFS. Now over to Pablo for the deep dive.
 
-## Pablo   /   Main Talk (Slides 7–11 · 02:18–04:54)
+## Pablo   /   Main Talk (Slides 8–12 · 03:17–05:53)
 
-Take over on Slide 7. After Slide 11, advance to Slide 12, click the embedded video, and let Liam start the demo narration.
+Take over on Slide 8 right after Liam's Part 1 demo. After Slide 12, advance directly to Slide 13 and play your Part 2 video.
 
-### 02:18–02:51   7. Local Joins Cut Q4 from 7.40 s to 7.18 ms
+### 03:17–03:50   8. Local Joins Cut Q4 from 7.40 s to 7.18 ms
 
-Thanks Liam. Our sqlglot optimizer adds pruning, deduplication, two-phase aggregation, and local join pushdown. On Q4—ten alternating pairs with Redis off verifying identical top-20 rows—4,500 science articles exceed our 1,000-ID semijoin cap, so the hybrid plan hash-joins in Python in 7.4 seconds. Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,030× faster—and O(1) table-version Redis caching reaches 721.9 QPS.
+Thanks Liam. You just saw Q4 drop from seconds to milliseconds live—here's why, and what our formal ten-pair benchmark measured. With Redis off across identical top-20 rows, 4,500 science articles exceed our 1,000-ID semijoin cap, so the hybrid plan hash-joins in Python in 7.4 seconds. Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,031× faster—and O(1) table-version Redis caching reaches 721.9 QPS.
 
-### 02:51–03:23   8. Keeping Both Sites Atomic with MySQL XA 2PC
+### 03:50–04:22   9. Keeping Both Sites Atomic with MySQL XA 2PC
 
 To keep science replicas synchronized, any two-site write acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, with recovery checking server UUIDs and receipts. Under full durability, single-site inserts take 17 milliseconds, dual-site reads updating Be-Read take 44 milliseconds, and a full XA Be-Read rebuild takes 2.34 seconds.
 
-### 03:23–03:52   9. 30,496 Verified HDFS Files & Top-5 Media Streaming
+### 04:22–04:51   10. 30,496 Verified HDFS Files & Top-5 Media Streaming
 
 With local fallback off, our WebHDFS SHA-256 audit verified all 30,496 HDFS files—15.6 gibibytes logical, 31.5 physical at RF 2, zero missing blocks. Top-5 routes daily to DBMS1 and weekly or monthly to DBMS2, returning query results and previews in 17 to 32 milliseconds cold—under 0.4 cached—with images and HTTP 206 video streamed separately.
 
-### 03:52–04:23   10. Real Outage Auto-Failover in 2.21 Seconds
+### 04:51–05:22   11. Real Outage Auto-Failover in 2.21 Seconds
 
 To test real failover, we stopped the DBMS1 container during active reads. After two missed heartbeats at 1.54 seconds, the coordinator ran XA RECOVER, promoted the host-two standby in 25 milliseconds, and resumed reading 5,957 Beijing users in 2.21 seconds; GTID-subset failback took 1.19 seconds. Async GTID avoids commit-path RTT but risks abrupt-crash writes, and our video shows a separate simulated promotion.
 
-### 04:23–04:54   11. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration
+### 05:22–05:53   12. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration
 
-Under OperationGate and XA, joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. After coordinator restart, SQLite restores three-node routing with exact ten-thousand article counts, and draining takes one second. Separately, updating user region migrates that user and their reads across hosts in 49 milliseconds. Now let's watch the live demo—Liam will start us off.
+Under OperationGate and XA, joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. After coordinator restart, SQLite restores three-node routing with exact ten-thousand article counts, and draining takes one second. Separately, updating user region migrates that user and their reads across hosts in 49 milliseconds. Now let's watch the second half of our live demo.
 
-## Pablo   /   Demo Narration (Slide 12 · Video 01:13–02:27)
+## Pablo   /   Live Demo Part 2 (Slide 13 · Video 00:00–01:17)
 
-Take over at 01:13 when the Weekly (DBMS2) green spotlight appears. Wait until 01:43 for the simulated outage card.
+Click the video on Slide 13 to play/pause (starts cleanly at 00:00 on Part 2 card -> Weekly DBMS2; hover bottom edge to scrub). Leave the 9-card closing scorecard open for Q&A.
 
-**01:13** *[Green Weekly → Routed to DBMS2 spotlight]*  Weekly and monthly rankings route to DBMS2, hit Redis on repeat, and list featured HDFS videos across both sites.
+**00:00** *[Part 2 card -> 00:02 Weekly & Monthly Top-5 (DBMS2), Redis HIT & Featured Videos]*  In part two, weekly and monthly rankings route to DBMS2, hit Redis on repeat, and list featured HDFS videos across both sites.
 
-**01:23** *[Tab 2 XA INSERT / UPDATE / DELETE + User region move]*  Next, we insert, update, and delete a science article via XA across both sites, then update a user's region to migrate that user and any reads they have across hosts.
+**00:11** *[Tab 2 XA INSERT / UPDATE / DELETE science article + Cross-DC user region move]*  Next, we insert, update, and delete a science article via XA across both sites, then update a user's region to migrate that user and their reads across hosts.
 
-**01:43** *[Tab 4 red Simulated Outage result → 01:47 Monitor purple promoted]*  This simulated promotion skips detection—separate from our 2.21-second container stop—and routes Beijing traffic to the host-two standby.
+**00:32** *[Tab 4 red Simulated Outage card -> Monitor purple standby cutover]*  This simulated promotion skips detection—separate from our 2.21-second container stop—and routes Beijing traffic to the host-two standby.
 
-**01:51** *[Tab 2 live INSERT uid=99992 → GTID failback → read-back]*  We write a probe user to the standby, run GTID failback when DBMS1 returns, and read that exact user back on the primary.
+**00:39** *[Tab 2 standby probe INSERT uid=99992 -> GTID failback -> primary read-back]*  We write a probe user to the standby, run GTID failback when DBMS1 returns, and read that exact user back on the primary.
 
-**02:05** *[Tab 4 blue +DBMS3 expansion → Tab 1 active → 3-node COUNT=10,000]*  Expanding to DBMS3 atomically moves all 11,022 technology and ranking rows in under a second, while article count stays at ten thousand.
+**00:52** *[Tab 4 +DBMS3 expansion -> Monitor active -> 3-node COUNT=10,000]*  Expanding to DBMS3 atomically moves all 11,022 technology and ranking rows in under a second, while article count stays at ten thousand.
 
-**02:18** *[Tab 4 orange -DBMS3 drain completes → 02:22 Closing 9-card scorecard]*  Draining DBMS3 returns every row cleanly. That covers all core and bonus features—thank you, and we welcome your questions.
+**01:06** *[Tab 4 -DBMS3 graceful drain -> 01:11 Closing 9-card scorecard (01:17 end)]*  Draining DBMS3 returns every row cleanly. That covers all core and bonus features—thank you, and we welcome your questions.
 
 ## Professor Q&A Bank (22 Key Technical Questions)
 
@@ -172,9 +172,9 @@ Inside the coordinator, HDFSClient.download_bytes talks to the HDFS NameNode ove
 
 ### 4. Cross-Host High Availability, GTID Trade-offs & Elastic Scaling
 
-#### Q15. Why does the demo video show 28.1 ms while the closing card says Sim 39 ms and Slide 10 says 2.21 s and 24.83 ms?  `[Pablo]`
+#### Q15. Why does the demo video show 32.5 ms while the closing card says Sim 39 ms and Slide 11 says 2.21 s and 24.83 ms?  `[Pablo]`
 
-Three distinct measurements: (1) 28.1 ms is the live UI-triggered simulated promotion captured during video recording (and 38.7 ms is the median of the Dec 22 simulated benchmark shown on the closing card)—both skip failure detection while MySQL stays up. (2) 2.21 s (2,206.2 ms) is the separate real outage test where we ran docker stop ddb-dbms1 on qjh000: 1.54 s from the first missed probe to promotion start (one 1.5 s sweep interval + second miss + confirmation probe) plus 24.83 ms standby promotion until the first verified read of 5,957 Beijing users succeeded on qjh002. (3) 1.19 s is the subsequent GTID-fenced failback. (Similarly, the live video captures a 2.12 s Be-Read rebuild vs. the 2.34 s Dec 22 benchmark snapshot—normal run-to-run variance on two separate runs.)
+Three distinct measurements: (1) 32.5 ms (32.48 ms) is the live UI-triggered simulated promotion captured during video recording (and 38.7 ms is the median of the Dec 22 simulated benchmark shown on the closing card)—both skip failure detection while MySQL stays up. (2) 2.21 s (2,206.2 ms) is the separate real outage test where we ran docker stop ddb-dbms1 on qjh000: 1.54 s from the first missed probe to promotion start (one 1.5 s sweep interval + second miss + confirmation probe) plus 24.83 ms standby promotion until the first verified read of 5,957 Beijing users succeeded on qjh002. (3) 1.19 s is the subsequent GTID-fenced failback. (Similarly, the live video captures a 2.18 s Be-Read rebuild vs. the 2.34 s Dec 22 benchmark snapshot on Slide 9—normal run-to-run variance on two separate runs.)
 
 #### Q16. Why use asynchronous GTID replication instead of MySQL Semi-Sync or Group Replication (Paxos)? Could an acknowledged write be lost?  `[Pablo]`
 
@@ -206,4 +206,4 @@ We maintain a 36-test offline unit suite (SQLite sites plus MySQL XA, GTID, and 
 
 (1) High-availability control plane: replicate the coordinator state (XA journal + fragment catalog) via Raft/etcd across 3+ nodes and add HDFS NameNode HA so no single host loss interrupts service. (2) Fine-grained per-fragment locking and online change-data-capture migration so writes do not pause during large fragment moves. (3) Automated external STONITH fencing and optional semi-sync replication for zero-RPO critical tables.
 
-[Report & Manual](report/report_and_manual.pdf)  /  [Two-Host Results](report/verified_revision_results.json)  /  [Checks](DEMO_CHECKS.md)  /  [Recording](demo_walkthrough_en.mp4)
+[Report & Manual](report/report_and_manual.pdf)  /  [Two-Host Results](report/verified_revision_results.json)  /  [Checks](DEMO_CHECKS.md)  /  [Demo Part 1](demo_walkthrough_en_part1_liam.mp4)  /  [Demo Part 2](demo_walkthrough_en_part2_pablo.mp4)  /  [Full Video](demo_walkthrough_en.mp4)

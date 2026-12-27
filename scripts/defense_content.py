@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Single source of truth for the 9-minute co-presented DDBS defense package.
+"""Single source of truth for the 8-minute single-handoff co-presented DDBS defense package.
 
 Generates synchronized content for:
   - DDB_Defense_EN.pptx & DDB_Defense_ZH.pptx (slides + speaker notes)
@@ -13,26 +13,26 @@ META = {
     "title_zh": "面向跨地域文章阅读的分布式数据库系统",
     "subtitle_zh": "双机容器化 DDBMS · 查询优化、MySQL XA 2PC 事务与跨主机高可用",
     "authors": [
-        {"name": "Ziwei Yuan (Liam)", "id": "2026310771", "role_en": "Leading Role · 55% Project Load · Slides 1–6 & Demo 00:00–01:13", "role_zh": "组长 · 55% 工作量 · 第 1–6 页与视频 00:00–01:13"},
-        {"name": "Pablo Biedma", "id": "2026380020", "role_en": "45% Project Load · Slides 7–11 & Demo 01:13–02:27", "role_zh": "45% 工作量 · 第 7–11 页与视频 01:13–02:27"},
+        {"name": "Ziwei Yuan (Liam)", "id": "2026310771", "role_en": "Leading Role · 55% Project Load · Slides 1–7 (Main + Demo Part 1)", "role_zh": "组长 · 55% 工作量 · 第 1–7 页（上半场主讲 + 视频 Part 1）"},
+        {"name": "Pablo Biedma", "id": "2026380020", "role_en": "45% Project Load · Slides 8–13 (Main + Demo Part 2)", "role_zh": "45% 工作量 · 第 8–13 页（下半场主讲 + 视频 Part 2）"},
     ],
     "date_en": "29 December 2026",
     "date_zh": "2026 年 12 月 29 日",
     "budget_en": (
-        "Eight-minute defense plan (~7 min 36 sec target, leaving 2+ minutes for professor Q&A inside a 10-minute slot). "
-        "Liam covers Slides 1–6 (2:18), Pablo covers Slides 7–11 (2:36), then we launch the 2:27 silent English recording on Slide 12: "
-        "Liam narrates 00:00–01:13 (73 s) and Pablo narrates 01:13–02:27 (74 s). "
-        "Total speaking time stays balanced ~50/50 (Liam 3:31, Pablo 3:50)."
+        "Eight-minute single-handoff defense plan (~7 min 25 sec target, leaving 2+ minutes for professor Q&A inside a 10-minute slot). "
+        "Liam runs the entire first half uninterrupted: Slides 1–6 (2:18) + Slide 7 Live Demo Part 1 (0:59 silent video, click to play/pause, hover bottom to scrub). "
+        "One clean handoff to Pablo, who runs the entire second half: Slides 8–12 (2:36) + Slide 13 Live Demo Part 2 (1:17 silent video, ending on the 9-card scorecard). "
+        "Total speaking stays balanced ~50/50 (Liam 3:17, Pablo 3:53) with zero mid-video scrubbing or back-and-forth handoffs."
     ),
     "budget_zh": (
-        "8 分钟双人联合答辩方案（实测约 7 分 36 秒，在 10 分钟总时长内稳留 2 分钟以上给老师 Q&A）。"
-        "Liam 主讲第 1–6 页（2 分 18 秒），Pablo 主讲第 7–11 页（2 分 36 秒），随后在第 12 页播放 2 分 27 秒无声英文演示视频："
-        "Liam 解说 00:00–01:13（73 秒），Pablo 接手解说 01:13–02:27（74 秒）。"
-        "两人发言时长保持近 50/50 均分（Liam 3 分 31 秒，Pablo 3 分 50 秒）。以下英文讲稿与两版 PPT 演讲者备注完全一致。"
+        "8 分钟「全场仅交棒 1 次」双人联合答辩方案（实测约 7 分 25 秒，在 10 分钟内稳留 2 分钟+ 给老师 Q&A）。"
+        "Liam 一口气讲完上半场：第 1–6 页主讲（2 分 18 秒）+ 第 7 页独立演示视频 Part 1（0 分 59 秒，单击暂停/续播、悬停底部自由拖进度条）；"
+        "随后一次性交棒给 Pablo 讲完下半场：第 8–12 页主讲（2 分 36 秒）+ 第 13 页独立演示视频 Part 2（1 分 17 秒，自动停在九宫格总结页进入问答）。"
+        "两人时长均衡（Liam 3 分 17 秒，Pablo 3 分 53 秒），全程零跳页、零抢秒表。以下英文讲稿与两版 PPT 演讲者备注完全一致。"
     ),
 }
 
-# Exact spoken lines for Slides 1–11 (Main Talk: Liam 00:00–03:00, Pablo 03:00–06:05).
+# Exact spoken lines for the 11 main content slides (Slides 1–6 Liam, Slides 8–12 Pablo; Slide 7 & Slide 13 are interactive videos).
 # NOTE: Every string in `spoken` is placed verbatim in PPT notes AND in both EN/ZH guides so check_defense.py passes 100%.
 MAIN_SLIDES = [
     {
@@ -168,16 +168,16 @@ MAIN_SLIDES = [
         "spoken": (
             "Our live Web Console verifies all five MySQL nodes at zero-second GTID lag, "
             "our 11-fragment catalog, and both HDFS DataNodes at 30,496 blocks. "
-            "Next, Pablo will cover query optimization, XA transactions, verified HDFS media, real failover, and elastic scaling."
+            "Before I hand over to Pablo, let's watch the first half of our live demo on our two lab servers."
         ),
-        "cue_zh": "最后一句同时引出第 7 页（查询加速）与第 8–11 页（XA 原子性、HDFS 媒体、容错与扩容），微笑交棒给 Pablo！",
+        "cue_zh": "简洁带过监控页 3 项指标后，自然翻到第 7 页点击播放你的 Part 1 专属视频（此时还不交棒！）。",
         "sources": "Live Web Console capture (report/figures/ui/ui_01_monitor.png); coordinator/monitor.py.",
     },
     {
-        "num": 7,
+        "num": 8,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "02:18–02:51",
+        "time": "03:17–03:50",
         "dur_s": 33,
         "kicker_en": "06 · QUERY OPTIMIZER, REDIS CACHE & PAIRED Q4",
         "kicker_zh": "06 · 查询优化器、Redis 缓存与 Q4 公平对照",
@@ -188,19 +188,18 @@ MAIN_SLIDES = [
         "subtitle_en": "sqlglot AST pruning, co-located pushdown, weighted two-phase aggregation, and O(1) Redis table-version caching.",
         "subtitle_zh": "sqlglot 语法树裁剪、同地连接下推、加权两阶段聚合与 O(1) 表版本号 Redis 缓存。",
         "spoken": (
-            "Thanks Liam. Our sqlglot optimizer adds pruning, deduplication, two-phase aggregation, and local join pushdown. "
-            "On Q4—ten alternating pairs with Redis off verifying identical top-20 rows—4,500 science articles exceed our 1,000-ID semijoin cap, "
-            "so the hybrid plan hash-joins in Python in 7.4 seconds. "
-            "Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,030× faster—and O(1) table-version Redis caching reaches 721.9 QPS."
+            "Thanks Liam. You just saw Q4 drop from seconds to milliseconds live—here's why, and what our formal ten-pair benchmark measured. "
+            "With Redis off across identical top-20 rows, 4,500 science articles exceed our 1,000-ID semijoin cap, so the hybrid plan hash-joins in Python in 7.4 seconds. "
+            "Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,031× faster—and O(1) table-version Redis caching reaches 721.9 QPS."
         ),
-        "cue_zh": "强调公平对照（关闭 Redis、交替 10 轮、严格 Top-20 一致）与 4,500 > 1,000 阈值解释，再点出 Redis 721.9 QPS。",
+        "cue_zh": "紧承 Liam 第 7 页视频里刚展示过的 Q4 现场实测，解释「为什么快 1,000 倍」并报出正式 10 轮对照中位数与 Redis 721.9 QPS。",
         "sources": "report/verified_revision_results.json (paired_q4_benchmark: 7,404.08 vs 7.18 ms = 1,030.7×; post-PR2 Dec 23 re-check: 7,259.62 vs 7.05 ms = 1,029.4×); report/benchmark_results.json (721.9 QPS).",
     },
     {
-        "num": 8,
+        "num": 9,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "02:51–03:23",
+        "time": "03:50–04:22",
         "dur_s": 32,
         "kicker_en": "07 · MYSQL XA 2PC & BE-READ CONSISTENCY",
         "kicker_zh": "07 · MySQL XA 两阶段提交与 Be-Read 强一致",
@@ -221,10 +220,10 @@ MAIN_SLIDES = [
         "sources": "coordinator/transactions.py; coordinator/analytics.py; report/verified_revision_results.json (xa_timings).",
     },
     {
-        "num": 9,
+        "num": 10,
         "theme": "dark",
         "speaker": "Pablo",
-        "time": "03:23–03:52",
+        "time": "04:22–04:51",
         "dur_s": 29,
         "kicker_en": "08 · 100% HDFS AUDIT & TOP-5 POPULAR MEDIA",
         "kicker_zh": "08 · 全量 HDFS 校验与 Top-5 热门图文视频流",
@@ -244,10 +243,10 @@ MAIN_SLIDES = [
         "sources": "report/verified_revision_results.json (hdfs_manifest_audit); report/report_and_manual.tex (F4 Top-5 API query + text previews: 16.6–32.1 ms cold, 0.19–0.36 ms cached; images & HTTP 206 video streamed separately).",
     },
     {
-        "num": 10,
+        "num": 11,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "03:52–04:23",
+        "time": "04:51–05:22",
         "dur_s": 31,
         "kicker_en": "09 · CROSS-HOST GTID HIGH AVAILABILITY",
         "kicker_zh": "09 · 跨物理机 GTID 热备自动故障切换",
@@ -268,10 +267,10 @@ MAIN_SLIDES = [
         "sources": "report/verified_revision_results.json (real_outage_docker_stop_dbms1: 1,536.26 ms detect, 24.83 ms promo, 2,206.24 ms total, 1,185.7 ms failback); scripts/observe_ha.py.",
     },
     {
-        "num": 11,
+        "num": 12,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "04:23–04:54",
+        "time": "05:22–05:53",
         "dur_s": 31,
         "kicker_en": "10 · ELASTIC SCALING & CROSS-DC MIGRATION",
         "kicker_zh": "10 · 弹性扩缩容与跨数据中心在线迁移",
@@ -286,125 +285,127 @@ MAIN_SLIDES = [
             "in 901 milliseconds with read-back checks. "
             "After coordinator restart, SQLite restores three-node routing with exact ten-thousand article counts, and draining takes one second. "
             "Separately, updating user region migrates that user and their reads across hosts in 49 milliseconds. "
-            "Now let's watch the live demo—Liam will start us off."
+            "Now let's watch the second half of our live demo."
         ),
-        "cue_zh": "上半讲 +DBMS3/重启验证/-DBMS3，下半讲真正的跨机迁移（qjh000→qjh002，49.0 ms），最后自然引出第 12 页视频！",
+        "cue_zh": "上半讲 +DBMS3/重启验证/-DBMS3，下半讲真正的跨机迁移（qjh000→qjh002，49.0 ms），最后自然翻到第 13 页播放下半场视频！",
         "sources": "report/verified_revision_results.json (scale_out_dbms3_ms: 900.83, scale_in_dbms3_ms: 1,007.91, rows_migrated: 11,022, migrate_user_region_xa: 49.0 ms).",
     },
 ]
 
-# Frame-exact verified narration cues for Slide 12 (demo_walkthrough_en.mp4, 146.75 s = 02:27, silent).
-# Verified against extracted frames: 00:07 Monitor, 00:21 Ablation toggle, 00:32 Pruning/Local/Redis,
-# 00:47 Hybrid, 00:54 GROUP BY, 00:57 Be-Read done, 01:01 Daily Top-5, 01:05 HDFS Video,
-# 01:13 Weekly/Monthly handoff, 01:23 XA CRUD + region move, 01:43 Simulated outage + 01:47 Monitor down,
-# 01:51 Live INSERT + failback + read-back, 02:05 +DBMS3 + 3-node COUNT, 02:18 -DBMS3 drain, 02:22 Closing scorecard.
-DEMO_CUES = [
+# Frame-exact verified narration cues for Slide 7 (demo_walkthrough_en_part1_liam.mp4, 00:59 silent)
+# and Slide 13 (demo_walkthrough_en_part2_pablo.mp4, 01:17 silent).
+DEMO_PART1_CUES = [
     {
         "speaker": "Liam",
         "ts": "00:00",
-        "trigger_en": "Intro banner fades into Tab 1",
-        "trigger_zh": "开场卡片淡出进入监控页",
-        "spoken": "You're looking at our two live lab servers. Let's start with the monitor.",
+        "trigger_en": "Opening card fades into Tab 1 Cluster Monitor",
+        "trigger_zh": "开场卡片淡出进入集群监控页",
+        "spoken": "Here are our two live lab servers, starting with the monitor.",
     },
     {
         "speaker": "Liam",
-        "ts": "00:07",
-        "trigger_en": "Green spotlight on 5-node table & fragment catalog",
-        "trigger_zh": "绿色框高亮 5 节点表与下方分片目录",
-        "spoken": "Here are both primaries and their cross-host GTID standbys at zero-second lag. Below are the 11 fragment owners and both 30,496-block HDFS nodes.",
+        "ts": "00:05",
+        "trigger_en": "5-node table (0s GTID lag) -> 11-fragment catalog & 30,496-block HDFS",
+        "trigger_zh": "5 节点表（0 秒热备延迟）→ 下方 11 分片目录与 30,496 块 HDFS",
+        "spoken": "Here are both primaries and their cross-host GTID standbys at zero-second lag, followed by our 11-fragment catalog and both 30,496-block HDFS nodes.",
     },
     {
         "speaker": "Liam",
-        "ts": "00:21",
-        "trigger_en": "Tab 2 SQL Workbench — checkboxes toggle OFF then ON",
-        "trigger_zh": "SQL 页顶部优化复选框先关后开",
-        "spoken": "In the SQL Workbench, toggling optimizations off and on shows the plan shift—separate from our paired Q4 benchmark.",
+        "ts": "00:18",
+        "trigger_en": "Tab 2 Q4 Step 1 — Local 3-Way OFF & Redis OFF (red pills -> 6,840.6 ms Hybrid card)",
+        "trigger_zh": "SQL 页 Q4 第 1 步：关闭本地三表与 Redis 开关（红灯 → 6,840.6 ms 混合基线）",
+        "spoken": "Same Q4 query, both switches off: the hybrid baseline takes 6.8 seconds.",
     },
     {
         "speaker": "Liam",
-        "ts": "00:32",
-        "trigger_en": "Blue Beijing pruning box → science 3-way → Redis HIT",
-        "trigger_zh": "蓝色北京裁剪框 → 科学三表本地连接 → Redis 命中",
-        "spoken": "A Beijing filter skips DBMS2. For science, both sites join locally, and repeating the query hits Redis.",
+        "ts": "00:24",
+        "trigger_en": "Q4 Step 2 — Flip ONLY Local 3-Way Join ON (green pill, Redis still RED -> 6.2 ms, 1,099x!)",
+        "trigger_zh": "Q4 第 2 步：仅打开本地三表开关（变绿，Redis 仍红 → 骤降至 6.2 ms，快 1,099 倍！）",
+        "spoken": "Local three-way join on—Redis still off—six milliseconds, over 1,000× faster.",
     },
     {
         "speaker": "Liam",
-        "ts": "00:47",
-        "trigger_en": "Orange HYBRID box for all-category join",
-        "trigger_zh": "橙色 HYBRID 框（全类别混合连接）",
-        "spoken": "Adding technology triggers our hybrid cross-shard join.",
+        "ts": "00:30",
+        "trigger_en": "Q4 Step 3 — Flip Redis Cache ON -> Repeat click hits Redis (2.65 ms cyan card)",
+        "trigger_zh": "Q4 第 3 步：打开 Redis 开关 → 再次执行命中缓存（蓝卡 2.65 ms，20 行结果一致）",
+        "spoken": "Turn Redis on, and a repeat hits our O(1) cache in 2.6 milliseconds.",
+    },
+    {
+        "speaker": "Liam",
+        "ts": "00:36",
+        "trigger_en": "Bonus checks: Beijing Pruning (skips DBMS2) -> Two-Phase GROUP BY region",
+        "trigger_zh": "附加检查：北京分片裁剪（跳过 DBMS2）→ 两阶段 GROUP BY 地区汇总",
+        "spoken": "Next, a Beijing filter prunes DBMS2 completely, and two-phase pushdown merges exact regional counts and averages.",
+    },
+    {
+        "speaker": "Liam",
+        "ts": "00:44",
+        "trigger_en": "Tab 4 Be-Read 1M-row XA rebuild completes (2.18 s)",
+        "trigger_zh": "Tab 4 绿色卡片显示百万行 Be-Read 重建完成（2.18 秒）",
+        "spoken": "Be-Read rebuilds from one million reads in about two seconds.",
+    },
+    {
+        "speaker": "Liam",
+        "ts": "00:49",
+        "trigger_en": "Tab 3 Daily Top-5 (DBMS1) loads strict HDFS text & images",
+        "trigger_zh": "Tab 3 日榜前五（DBMS1）加载严格 HDFS 正文与图片",
+        "spoken": "Daily Top-5 hits DBMS1 with HDFS text and images.",
     },
     {
         "speaker": "Liam",
         "ts": "00:53",
-        "trigger_en": "Tab 2 GROUP BY region (5,957 & 4,043)",
-        "trigger_zh": "GROUP BY region 两阶段聚合结果出现",
-        "spoken": "Next, two-phase pushdown merges the regional counts.",
+        "trigger_en": "Live HDFS video plays (00:53–00:59) -> SINGLE HANDOFF to Pablo!",
+        "trigger_zh": "内嵌 HDFS 视频实时播放（00:53–00:59）→ 全场唯一一次交棒给 Pablo！",
+        "spoken": "This video streams live from HDFS. Now over to Pablo for the deep dive.",
     },
+]
+
+DEMO_PART2_CUES = [
     {
-        "speaker": "Liam",
-        "ts": "00:57",
-        "trigger_en": "Tab 4 green Be-Read rebuild completes (2.12 s)",
-        "trigger_zh": "Tab 4 绿色框显示 Be-Read 重建完成（2.12 秒）",
-        "spoken": "Be-Read rebuilds from one million reads in 2.1 seconds.",
-    },
-    {
-        "speaker": "Liam",
-        "ts": "01:01",
-        "trigger_en": "Tab 3 Daily Top-5 loads with text & images",
-        "trigger_zh": "Tab 3 日榜前五图文加载完成",
-        "spoken": "Daily Top-5 loads on DBMS1 with strict HDFS media.",
-    },
-    {
-        "speaker": "Liam",
-        "ts": "01:05",
-        "trigger_en": "Tab 3 live HDFS video begins playing",
-        "trigger_zh": "Tab 3 内嵌 HDFS 视频开始播放（在 01:11 前讲完交棒）",
-        "spoken": "This video streams live from HDFS. Next, Pablo takes over.",
+        "speaker": "Pablo",
+        "ts": "00:00",
+        "trigger_en": "Part 2 card -> 00:02 Weekly & Monthly Top-5 (DBMS2), Redis HIT & Featured Videos",
+        "trigger_zh": "Part 2 开场卡 → 00:02 周/月榜（DBMS2）、Redis 命中与精选视频",
+        "spoken": "In part two, weekly and monthly rankings route to DBMS2, hit Redis on repeat, and list featured HDFS videos across both sites.",
     },
     {
         "speaker": "Pablo",
-        "ts": "01:13",
-        "trigger_en": "Green Weekly → Routed to DBMS2 spotlight",
-        "trigger_zh": "绿色框切到周榜（DBMS2）→ 月榜 → 精选视频",
-        "spoken": "Weekly and monthly rankings route to DBMS2, hit Redis on repeat, and list featured HDFS videos across both sites.",
+        "ts": "00:11",
+        "trigger_en": "Tab 2 XA INSERT / UPDATE / DELETE science article + Cross-DC user region move",
+        "trigger_zh": "Tab 2 依次通过 XA 增改删科学文章 + 跨物理主机用户迁区",
+        "spoken": "Next, we insert, update, and delete a science article via XA across both sites, then update a user's region to migrate that user and their reads across hosts.",
     },
     {
         "speaker": "Pablo",
-        "ts": "01:23",
-        "trigger_en": "Tab 2 XA INSERT / UPDATE / DELETE + User region move",
-        "trigger_zh": "Tab 2 依次执行科学文章增改删与用户迁区",
-        "spoken": "Next, we insert, update, and delete a science article via XA across both sites, then update a user's region to migrate that user and any reads they have across hosts.",
-    },
-    {
-        "speaker": "Pablo",
-        "ts": "01:43",
-        "trigger_en": "Tab 4 red Simulated Outage result → 01:47 Monitor purple promoted",
-        "trigger_zh": "Tab 4 红色模拟故障卡片弹出（注意 01:43 才开口，勿抢拍！）",
+        "ts": "00:32",
+        "trigger_en": "Tab 4 red Simulated Outage card -> Monitor purple standby cutover",
+        "trigger_zh": "Tab 4 红色模拟故障卡片弹出 → 监控页切至主机二热备库",
         "spoken": "This simulated promotion skips detection—separate from our 2.21-second container stop—and routes Beijing traffic to the host-two standby.",
     },
     {
         "speaker": "Pablo",
-        "ts": "01:51",
-        "trigger_en": "Tab 2 live INSERT uid=99992 → GTID failback → read-back",
-        "trigger_zh": "Tab 2 备库写入 99992 → 回切 → 主库读回验证",
+        "ts": "00:39",
+        "trigger_en": "Tab 2 standby probe INSERT uid=99992 -> GTID failback -> primary read-back",
+        "trigger_zh": "Tab 2 备库写入探针用户 99992 → GTID 回切 → 主库读回验证",
         "spoken": "We write a probe user to the standby, run GTID failback when DBMS1 returns, and read that exact user back on the primary.",
     },
     {
         "speaker": "Pablo",
-        "ts": "02:05",
-        "trigger_en": "Tab 4 blue +DBMS3 expansion → Tab 1 active → 3-node COUNT=10,000",
-        "trigger_zh": "Tab 4 蓝色扩容卡片 → 监控页激活 → 三节点精确计数 10,000",
+        "ts": "00:52",
+        "trigger_en": "Tab 4 +DBMS3 expansion -> Monitor active -> 3-node COUNT=10,000",
+        "trigger_zh": "Tab 4 +DBMS3 扩容 → 监控页激活 → 三节点精确计数 10,000",
         "spoken": "Expanding to DBMS3 atomically moves all 11,022 technology and ranking rows in under a second, while article count stays at ten thousand.",
     },
     {
         "speaker": "Pablo",
-        "ts": "02:18",
-        "trigger_en": "Tab 4 orange -DBMS3 drain completes → 02:22 Closing 9-card scorecard",
-        "trigger_zh": "Tab 4 橙色排空审计完成 → 02:22 九宫格总结页收尾",
+        "ts": "01:06",
+        "trigger_en": "Tab 4 -DBMS3 graceful drain -> 01:11 Closing 9-card scorecard (01:17 end)",
+        "trigger_zh": "Tab 4 -DBMS3 优雅排空 → 01:11 九宫格总结页收尾邀请提问",
         "spoken": "Draining DBMS3 returns every row cleanly. That covers all core and bonus features—thank you, and we welcome your questions.",
     },
 ]
+
+DEMO_CUES = DEMO_PART1_CUES + DEMO_PART2_CUES
 
 # 22 Professor-Grade Defense Q&As (upgraded: removes PR-diff trivia, adds 5 tough DDBS examiner Qs + timing/UI clarifications).
 QA_GROUPS = [
@@ -545,10 +546,10 @@ QA_GROUPS = [
             {
                 "num": 15,
                 "owner": "Pablo",
-                "q_en": "Why does the demo video show 28.1 ms while the closing card says Sim 39 ms and Slide 10 says 2.21 s and 24.83 ms?",
-                "a_en": "Three distinct measurements: (1) 28.1 ms is the live UI-triggered simulated promotion captured during video recording (and 38.7 ms is the median of the Dec 22 simulated benchmark shown on the closing card)—both skip failure detection while MySQL stays up. (2) 2.21 s (2,206.2 ms) is the separate real outage test where we ran docker stop ddb-dbms1 on qjh000: 1.54 s from the first missed probe to promotion start (one 1.5 s sweep interval + second miss + confirmation probe) plus 24.83 ms standby promotion until the first verified read of 5,957 Beijing users succeeded on qjh002. (3) 1.19 s is the subsequent GTID-fenced failback. (Similarly, the live video captures a 2.12 s Be-Read rebuild vs. the 2.34 s Dec 22 benchmark snapshot—normal run-to-run variance on two separate runs.)",
-                "q_zh": "为什么视频中升主显示 28.1 ms、结尾卡片写 Sim 39 ms，而第 10 页说 2.21 秒和 24.83 ms？",
-                "a_zh": "这是三组不同实验指标：（1）28.1 ms 是录屏当天点击界面「模拟升主」的单次实测，结尾卡片上的 Sim 39 ms（38.7 ms）是 12 月 22 日模拟基准中位数——两者均跳过心跳检测且主库进程仍在运行；（2）2.21 秒（2,206.2 ms）是独立执行的真实宕机实验（docker stop ddb-dbms1），包含从首次心跳失联起算的 1.54 秒检测（等待 1.5 秒间隔后第二次失联并复核）与 24.83 ms 备库升主，直至在 qjh002 上成功验证读出 5,957 名北京用户；（3）1.19 秒是主库重启后的 GTID 校验回切耗时。（同理，视频中 Be-Read 实测 2.12 s 与 12 月 22 日基准快照 2.34 s 也是两次独立运行的正常波动。）",
+                "q_en": "Why does the demo video show 32.5 ms while the closing card says Sim 39 ms and Slide 11 says 2.21 s and 24.83 ms?",
+                "a_en": "Three distinct measurements: (1) 32.5 ms (32.48 ms) is the live UI-triggered simulated promotion captured during video recording (and 38.7 ms is the median of the Dec 22 simulated benchmark shown on the closing card)—both skip failure detection while MySQL stays up. (2) 2.21 s (2,206.2 ms) is the separate real outage test where we ran docker stop ddb-dbms1 on qjh000: 1.54 s from the first missed probe to promotion start (one 1.5 s sweep interval + second miss + confirmation probe) plus 24.83 ms standby promotion until the first verified read of 5,957 Beijing users succeeded on qjh002. (3) 1.19 s is the subsequent GTID-fenced failback. (Similarly, the live video captures a 2.18 s Be-Read rebuild vs. the 2.34 s Dec 22 benchmark snapshot on Slide 9—normal run-to-run variance on two separate runs.)",
+                "q_zh": "为什么视频中升主显示 32.5 ms、结尾卡片写 Sim 39 ms，而第 11 页说 2.21 秒和 24.83 ms？",
+                "a_zh": "这是三组不同实验指标：（1）32.5 ms（32.48 ms）是录屏当天点击界面「模拟升主」的单次实测，结尾卡片上的 Sim 39 ms（38.7 ms）是 12 月 22 日模拟基准中位数——两者均跳过心跳检测且主库进程仍在运行；（2）2.21 秒（2,206.2 ms）是独立执行的真实宕机实验（docker stop ddb-dbms1），包含从首次心跳失联起算的 1.54 秒检测（等待 1.5 秒间隔后第二次失联并复核）与 24.83 ms 备库升主，直至在 qjh002 上成功验证读出 5,957 名北京用户；（3）1.19 秒是主库重启后的 GTID 校验回切耗时。（同理，视频中 Be-Read 实测 2.18 s 与第 9 页 12 月 22 日基准快照 2.34 s 也是两次独立运行的正常波动。）",
             },
             {
                 "num": 16,
@@ -628,18 +629,25 @@ if __name__ == "__main__":
     liam_demo = sum(len(c["spoken"].split()) for c in DEMO_CUES if c["speaker"] == "Liam")
     pablo_demo = sum(len(c["spoken"].split()) for c in DEMO_CUES if c["speaker"] == "Pablo")
     print(f"Liam  Main (Slides 1-6, {liam_dur}s): {liam_main} words ({liam_main/(liam_dur/60):.1f} WPM)")
-    print(f"Pablo Main (Slides 7-11, {pablo_dur}s): {pablo_main} words ({pablo_main/(pablo_dur/60):.1f} WPM)")
-    print(f"Liam  Demo (00:00-01:13, 73s): {liam_demo} words ({liam_demo/(73/60):.1f} WPM)")
-    print(f"Pablo Demo (01:13-02:27, 74s): {pablo_demo} words ({pablo_demo/(74/60):.1f} WPM)")
+    print(f"Liam  Demo Part 1 (Slide 7, 59s): {liam_demo} words ({liam_demo/(59/60):.1f} WPM)")
+    print(f"Pablo Main (Slides 8-12, {pablo_dur}s): {pablo_main} words ({pablo_main/(pablo_dur/60):.1f} WPM)")
+    print(f"Pablo Demo Part 2 (Slide 13, 77s): {pablo_demo} words ({pablo_demo/(77/60):.1f} WPM)")
     print("\n--- Per-Slide Main Talk WPM ---")
     for s in MAIN_SLIDES:
         wc = len(s["spoken"].split())
         print(f"  S{s['num']:02d} ({s['speaker']:5s} {s['dur_s']:2d}s): {wc:3d}w -> {wc/(s['dur_s']/60):5.1f} WPM")
-    print("\n--- Per-Cue Demo WPM ---")
-    for idx, c in enumerate(DEMO_CUES):
+    print("\n--- Part 1 Demo WPM (Slide 7, 59s) ---")
+    for idx, c in enumerate(DEMO_PART1_CUES):
         t0 = ts_to_sec(c["ts"])
-        t1 = ts_to_sec(DEMO_CUES[idx + 1]["ts"]) if idx + 1 < len(DEMO_CUES) else 147
-        dt = t1 - t0
+        t1 = ts_to_sec(DEMO_PART1_CUES[idx + 1]["ts"]) if idx + 1 < len(DEMO_PART1_CUES) else 59
+        dt = max(1, t1 - t0)
         wc = len(c["spoken"].split())
-        print(f"  {c['ts']}-{t1//60:02d}:{t1%60:02d} ({c['speaker']:5s} {dt:2d}s): {wc:2d}w -> {wc/(dt/60):5.1f} WPM")
+        print(f"  {c['ts']}-{t1//60:02d}:{t1%60:02d} (Liam  {dt:2d}s): {wc:2d}w -> {wc/(dt/60):5.1f} WPM")
+    print("\n--- Part 2 Demo WPM (Slide 13, 77s) ---")
+    for idx, c in enumerate(DEMO_PART2_CUES):
+        t0 = ts_to_sec(c["ts"])
+        t1 = ts_to_sec(DEMO_PART2_CUES[idx + 1]["ts"]) if idx + 1 < len(DEMO_PART2_CUES) else 77
+        dt = max(1, t1 - t0)
+        wc = len(c["spoken"].split())
+        print(f"  {c['ts']}-{t1//60:02d}:{t1%60:02d} (Pablo {dt:2d}s): {wc:2d}w -> {wc/(dt/60):5.1f} WPM")
     print(f"\nTotal words: {liam_main+pablo_main+liam_demo+pablo_demo}, Q&As: {sum(len(g['items']) for g in QA_GROUPS)}")

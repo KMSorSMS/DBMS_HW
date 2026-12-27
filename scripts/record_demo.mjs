@@ -32,7 +32,15 @@ const DEFAULT_OUT = IS_EN
   ? path.join(PROJECT_DIR, "demo_review_en.mp4")
   : path.join(PROJECT_DIR, "demo_review_zh.mp4");
 const OUT_VIDEO = process.env.OUT_VIDEO || DEFAULT_OUT;
+const OUT_PART1 = process.env.OUT_PART1 || "";
+const OUT_PART2 = process.env.OUT_PART2 || "";
+const OUT_GIF_Q4 = process.env.OUT_GIF_Q4 || "";
+const MARKERS_OUT = process.env.MARKERS_OUT || "/tmp/demo_en_markers.json";
 const SSH_FFMPEG = process.env.SSH_FFMPEG || "qjh000";
+const Q4_SQL =
+  "SELECT u.uid, u.name, a.aid, a.title, a.category, r.id AS read_id " +
+  "FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid " +
+  "WHERE a.category = 'science' AND r.agreeOrNot = 1 ORDER BY read_id LIMIT 20";
 const FPS = 24;
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -66,35 +74,33 @@ const COPY = IS_EN
       c1cTag: "F1 · F5",
       c1cSay: "Durable 11-fragment catalog + 100% SHA-256 verified cross-host HDFS (15.57 GiB)",
 
-      ch2Badge: "F2",
-      ch2Title: "SQL Optimizer & Live Ablation Study",
-      ch2Pill: "02 / 06 · SQL Optimizer [F2]",
-      c2aPreTag: "F2 · Ablation 1",
-      c2aPreSay: "Goal: Compare OFF vs. ON optimization — running Baseline (all OFF) first",
-      c2aBasePin: (ms) => `Baseline (No Opt): ${ms} ms`,
-      c2aBaseTag: "F2 · Baseline",
-      c2aBaseSay: (ms) => `Optimizations OFF (Full-Table Pull Hash Join): ${ms} ms`,
-      c2aOptPin: (ms, sp) => `Optimized: ${ms} ms (${sp}× Faster!)`,
-      c2aOptTag: "F2 · Optimized",
-      c2aOptSay: (ms, sp) => `Pruning + Co-located Pushdown ON: dropped to ${ms} ms (${sp}× faster!)`,
-      c2bPin: (ms) => `Target: dbms1 · Pruned: dbms2 (${ms} ms)`,
+      ch2Badge: "F2 · SAME-QUERY Q4 SHOWDOWN",
+      ch2Title: "Same Q4 Query · Toggle One Optimization at a Time",
+      ch2Pill: "02 / 06 · Q4 Optimization Showdown [F2]",
+      c2aPreTag: "Q4 · Step 1 / 3",
+      c2aPreSay: "Same Q4 3-Way JOIN locked in editor — Step 1: Local 3-Way OFF, Redis OFF (Hybrid Baseline)",
+      c2aBasePin: (ms) => `Step 1 Hybrid Baseline (No Local 3-Way, Cache OFF): ${ms} ms`,
+      c2aBaseTag: "Step 1 · Hybrid",
+      c2aBaseSay: (ms) => `Hybrid Semi-Hash pulls ~259K rows to Python -> ${ms} ms (20 rows verified)`,
+      c2aStep2ToggleTag: "Q4 · Step 2 / 3",
+      c2aStep2ToggleSay: "Flip ONLY Local 3-Way Join -> ON (Redis Cache stays OFF!)",
+      c2aOptPin: (ms, sp) => `Step 2 Local 3-Way ON (Cache OFF): ${ms} ms (${sp}× Faster!)`,
+      c2aOptTag: "Step 2 · Local 3-Way",
+      c2aOptSay: (ms, sp) => `Same Q4 pushed locally to both MySQL shards (≤20 rows/site): ${ms} ms (${sp}× faster!)`,
+      c2aStep3ToggleTag: "Q4 · Step 3 / 3",
+      c2aStep3ToggleSay: "Now flip Redis Cache -> ON (O(1) table-version key) and repeat exact same Q4",
+      c2dCachePin: (ms, totSp) => `Step 3 Redis O(1) Cache HIT: ${ms} ms (${totSp}× vs Baseline!)`,
+      c2dCacheTag: "Step 3 · Redis HIT",
+      c2dCacheSay: (ms) => `Repeat Q4 hits Redis O(1) versioned cache in ${ms} ms — identical top-20 rows!`,
+      c2bPin: (ms) => `Partition Pruning: Target dbms1 · Pruned dbms2 (${ms} ms)`,
       c2bTag: "F2 · Pruning",
-      c2bSay: "Partition Pruning: Beijing users -> single-shard DBMS1 (DBMS2 pruned)",
-      c2cPin: (ms) => `Co-located 2-Way · dbms2 only (${ms} ms)`,
-      c2cTag: "F2 · 2-Way JOIN",
-      c2cSay: "Derived Co-location: HK User ⋈ Read executes locally on DBMS2",
-      c2dPin: (ms) => `Zero Shuffle · Local 3-Way (${ms} ms)`,
-      c2dTag: "F2 · 3-Way JOIN",
-      c2dSay: "Replica-Aware 3-Way JOIN (science): runs locally on both shards, zero shuffle",
-      c2dCachePin: (ms) => `REDIS CACHE HIT · ${ms} ms!`,
-      c2dCacheTag: "F2 · Cache",
-      c2dCacheSay: (ms) => `Re-executing query -> instant Redis Cache HIT (${ms} ms, O(1) version key)`,
-      c2ePin: (ms) => `HYBRID SEMI-HASH JOIN · ${ms} ms`,
-      c2eTag: "F2 · Cross-Shard",
-      c2eSay: "Unconditioned 3-Way JOIN (all categories) -> Hybrid Semi-Hash Join",
-      c2fPin: "AVG = SUM/COUNT · Exact Global Merge",
+      c2bSay: "Partition Pruning: WHERE region = 'Beijing' routes only to DBMS1 (skips DBMS2)",
+      c2fPin: "Two-Phase GROUP BY · AVG = Global SUM / COUNT",
       c2fTag: "F2 · GROUP BY",
-      c2fSay: "Two-Phase Distributed Aggregation: Beijing 5,957 · Hong Kong 4,043",
+      c2fSay: "Two-Phase Pushdown merges regional counts: Beijing 5,957 · Hong Kong 4,043",
+      part2Badge: "LIVE TWO-HOST DEMO · PART 2",
+      part2Title: "Temporal Top-5 · XA 2PC · Failover · Scaling",
+      part2Sub: "Weekly/Monthly (DBMS2)  ·  Dual-Replica XA CRUD  ·  GTID Failover  ·  +DBMS3 / -DBMS3",
 
       ch3Badge: "F3 · F4",
       ch3Title: "Live Be-Read Aggregation & Top-5 HDFS Media",
@@ -222,6 +228,13 @@ const COPY = IS_EN
       c2aOptPin: (ms, sp) => `优化开启：${ms} ms · 现场提速 ${sp}×！`,
       c2aOptTag: "F2 · 消融②",
       c2aOptSay: (ms, sp) => `开启剪枝与同地连接下推：骤降至 ${ms} ms（提速 ${sp}×！）`,
+      c2aStep2ToggleTag: "Q4 · 第 2 步",
+      c2aStep2ToggleSay: "仅打开 Local 3-Way Join 开关（保持 Redis 关闭）",
+      c2aStep3ToggleTag: "Q4 · 第 3 步",
+      c2aStep3ToggleSay: "再打开 Redis 缓存开关，重复执行同一条 Q4",
+      part2Badge: "双物理机在线演示 · 下半场",
+      part2Title: "周/月榜 · XA 原子写 · 热备切主 · 弹性扩缩容",
+      part2Sub: "周/月榜（DBMS2） · 科学双副本 XA · GTID 容错 · +DBMS3 / -DBMS3",
       c2bPin: (ms) => `Target: dbms1 · Pruned: dbms2 (${ms} ms)`,
       c2bTag: "F2 · 裁剪",
       c2bSay: "分区裁剪：查北京用户 → 只路由 DBMS1，直接跳过 DBMS2",
@@ -438,12 +451,22 @@ class Timeline {
     this.uniqueIdx = 0;
     this.totalFrames = 0;
     this.entries = [];
+    this.markers = {};
     this.cursorX = 960;
     this.cursorY = 540;
   }
 
   get elapsedSec() {
     return this.totalFrames / FPS;
+  }
+
+  mark(name) {
+    this.markers[name] = {
+      frame: this.totalFrames,
+      sec: Number(this.elapsedSec.toFixed(2)),
+      entryIndex: this.entries.length,
+    };
+    console.log(`  [MARK] ${name}: frame=${this.totalFrames}, sec=${this.elapsedSec.toFixed(2)}s, entry=${this.entries.length}`);
   }
 
   async snap(repeatCount = 1) {
@@ -530,8 +553,57 @@ class Timeline {
           color: #f8fafc; align-items: center; justify-content: center; opacity: 0;
           font-family: ${fontStack};
         }
+        #__q4-board {
+          display: none; margin-bottom: 16px; padding: 14px 18px;
+          background: linear-gradient(135deg, #0f172a 0%, #111827 100%);
+          border: 1.5px solid #38bdf8; border-radius: 12px;
+          box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+          font-family: ${fontStack};
+        }
+        #__q4-board .q4-hdr {
+          display: flex; justify-content: space-between; align-items: center;
+          margin-bottom: 10px;
+        }
+        #__q4-board .q4-title {
+          font-size: 14px; font-weight: 800; color: #f8fafc; letter-spacing: 0.3px;
+        }
+        #__q4-board .q4-sub {
+          font-size: 12px; font-weight: 700; color: #38bdf8;
+          background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.4);
+          padding: 2px 10px; border-radius: 999px;
+        }
+        #__q4-board .q4-grid {
+          display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+        }
+        #__q4-board .q4-card {
+          background: #020617; border: 1.5px solid #334155; border-radius: 10px;
+          padding: 11px 14px; transition: all 0.2s;
+        }
+        #__q4-board .q4-step {
+          font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+          text-transform: uppercase; color: #94a3b8; margin-bottom: 4px;
+        }
+        #__q4-board .q4-flags {
+          font-size: 11.5px; color: #cbd5e1; margin-bottom: 6px; font-weight: 600;
+        }
+        #__q4-board .q4-val {
+          font-size: 26px; font-weight: 900; color: #475569; line-height: 1.15;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        #__q4-board .q4-note {
+          font-size: 11.5px; color: #94a3b8; margin-top: 4px; font-weight: 600;
+        }
+        #__q4-board .q4-card.running { border-color: #f59e0b; background: rgba(245,158,11,0.10); }
+        #__q4-board .q4-card.running .q4-val { color: #fbbf24; font-size: 18px; }
+        #__q4-board .q4-card.red { border-color: #ef4444; background: rgba(239,68,68,0.12); }
+        #__q4-board .q4-card.red .q4-step, #__q4-board .q4-card.red .q4-val { color: #f87171; }
+        #__q4-board .q4-card.green { border-color: #22c55e; background: rgba(34,197,94,0.13); box-shadow: 0 0 18px rgba(34,197,94,0.25); }
+        #__q4-board .q4-card.green .q4-step, #__q4-board .q4-card.green .q4-val { color: #4ade80; }
+        #__q4-board .q4-card.cyan { border-color: #38bdf8; background: rgba(56,189,248,0.14); box-shadow: 0 0 18px rgba(56,189,248,0.28); }
+        #__q4-board .q4-card.cyan .q4-step, #__q4-board .q4-card.cyan .q4-val { color: #38bdf8; }
       \`;
       document.head.appendChild(st);
+      document.body.classList.add('recording-mode');
 
       const mk = (id, html = '') => {
         const d = document.createElement('div');
@@ -548,7 +620,57 @@ class Timeline {
       mk('__demo-ripple');
       mk('__demo-cursor', '<svg viewBox="0 0 28 28" width="28" height="28"><path d="M4 2 L4 23 L9.8 17.6 L14.1 25.5 L17.3 23.8 L13.1 16 L21.2 16 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/></svg>');
       mk('__demo-card');
+
+      const planCard = document.getElementById('sql-plan-card');
+      if (planCard && !document.getElementById('__q4-board')) {
+        const qb = document.createElement('div');
+        qb.id = '__q4-board';
+        qb.innerHTML = \`
+          <div class="q4-hdr">
+            <div class="q4-title">LIVE SAME-QUERY Q4 COMPARISON (Science 3-Way JOIN · ORDER BY read_id LIMIT 20)</div>
+            <div class="q4-sub">100% Identical SQL · One Toggle Flipped Per Step</div>
+          </div>
+          <div class="q4-grid">
+            <div class="q4-card" id="__q4-c1">
+              <div class="q4-step">Step 1 · Hybrid Baseline</div>
+              <div class="q4-flags">Local 3-Way: OFF &nbsp;|&nbsp; Redis: OFF</div>
+              <div class="q4-val" id="__q4-v1">Waiting...</div>
+              <div class="q4-note" id="__q4-n1">Pulls ~259K candidate reads to Python</div>
+            </div>
+            <div class="q4-card" id="__q4-c2">
+              <div class="q4-step">Step 2 · + Local 3-Way Join</div>
+              <div class="q4-flags">Local 3-Way: ON &nbsp;|&nbsp; Redis: STILL OFF</div>
+              <div class="q4-val" id="__q4-v2">Waiting...</div>
+              <div class="q4-note" id="__q4-n2">Pushes full 3-way JOIN + LIMIT 20 locally</div>
+            </div>
+            <div class="q4-card" id="__q4-c3">
+              <div class="q4-step">Step 3 · + Redis O(1) Cache</div>
+              <div class="q4-flags">Local 3-Way: ON &nbsp;|&nbsp; Redis: ON (Repeat)</div>
+              <div class="q4-val" id="__q4-v3">Waiting...</div>
+              <div class="q4-note" id="__q4-n3">Versioned O(1) cache key instant hit</div>
+            </div>
+          </div>
+        \`;
+        planCard.parentElement.insertBefore(qb, planCard);
+      }
     })()`);
+  }
+
+  async setQ4Card(idx, cls, valText, noteText) {
+    await this.cdp.evalJS(`(() => {
+      const b = document.getElementById('__q4-board');
+      if (b) b.style.display = 'block';
+      const c = document.getElementById('__q4-c${idx}');
+      if (c) c.className = 'q4-card ' + ${JSON.stringify(cls)};
+      const v = document.getElementById('__q4-v${idx}');
+      if (v) v.textContent = ${JSON.stringify(valText)};
+      const n = document.getElementById('__q4-n${idx}');
+      if (n && ${JSON.stringify(noteText !== undefined)}) n.textContent = ${JSON.stringify(noteText || "")};
+    })()`);
+  }
+
+  async hideQ4Board() {
+    await this.cdp.evalJS(`(() => { const b = document.getElementById('__q4-board'); if (b) b.style.display = 'none'; })()`);
   }
 
   async setProgress(pct) {
@@ -768,10 +890,11 @@ async function waitHa(cdp, prev, maxMs = 18000) {
   throw new Error("No new cluster operation result before timeout");
 }
 
-async function cleanupTestData() {
+async function cleanupTestData({ warmup = false } = {}) {
   for (const sql of [
     "DELETE FROM article WHERE aid = '99999'",
     "DELETE FROM user WHERE uid IN ('99998', '99992')",
+    "DELETE FROM user_read WHERE id = 'r9999999'",
     "DELETE FROM be_read WHERE aid IN ('99991', '99999')",
   ]) {
     await fetch(`${APP_URL}/api/query`, {
@@ -780,78 +903,144 @@ async function cleanupTestData() {
       body: JSON.stringify({ sql, enable_cache: false }),
     }).catch(() => {});
   }
+  if (warmup) {
+    // One silent warm-up query so InnoDB buffer pool is hot before Q4 comparison (matching compare_q4.py)
+    await fetch(`${APP_URL}/api/query`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sql: Q4_SQL,
+        enable_cache: false,
+        enable_pruning: true,
+        enable_pushdown: true,
+        enable_colocated: true,
+      }),
+    }).catch(() => {});
+  }
   await fetch(`${APP_URL}/api/cache/flush`, { method: "POST" }).catch(() => {});
 }
 
-async function encodeVideo(entries) {
+async function encodeVideo(entries, markers = {}) {
   const total = entries.reduce((s, e) => s + e.count, 0);
   console.log(`\nEncoding ${total} frames (${entries.length} unique JPEGs) @ ${FPS} FPS -> ${OUT_VIDEO}`);
   const localFfmpeg = spawnSync("which", ["ffmpeg"], { stdio: "ignore" }).status === 0;
+  const x264Flags = [
+    "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+    "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", "4.1",
+    "-g", String(FPS), "-keyint_min", String(FPS), "-sc_threshold", "0",
+    "-movflags", "+faststart", "-an",
+  ];
+
+  const writeManifest = (p, slice) => {
+    fs.writeFileSync(
+      p,
+      slice.map(({ file, count }) => `${path.basename(file)}\t${count}`).join("\n") + "\n"
+    );
+  };
+
+  const p1End = markers.part1_end?.entryIndex;
+  const p2Start = markers.part2_start?.entryIndex;
+  const gifStart = markers.q4_gif_start?.entryIndex;
+  const gifEnd = markers.q4_gif_end?.entryIndex;
 
   if (localFfmpeg) {
-    const child = spawn("ffmpeg", [
-      "-y", "-loglevel", "warning",
-      "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(FPS), "-i", "-",
-      "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-      OUT_VIDEO,
-    ], { stdio: ["pipe", "inherit", "inherit"] });
-    const done = new Promise((res, rej) => {
-      child.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`))));
-      child.on("error", rej);
-    });
-    for (const { file, count } of entries) {
-      const buf = fs.readFileSync(file);
-      for (let i = 0; i < count; i++) {
-        if (!child.stdin.write(buf)) await new Promise((r) => child.stdin.once("drain", r));
+    const runLocal = async (slice, outPath) => {
+      const child = spawn("ffmpeg", [
+        "-y", "-loglevel", "warning",
+        "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", String(FPS), "-i", "-",
+        ...x264Flags, outPath,
+      ], { stdio: ["pipe", "inherit", "inherit"] });
+      const done = new Promise((res, rej) => {
+        child.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`))));
+        child.on("error", rej);
+      });
+      for (const { file, count } of slice) {
+        const buf = fs.readFileSync(file);
+        for (let i = 0; i < count; i++) {
+          if (!child.stdin.write(buf)) await new Promise((r) => child.stdin.once("drain", r));
+        }
       }
-    }
-    child.stdin.end();
-    await done;
+      child.stdin.end();
+      await done;
+    };
+    await runLocal(entries, OUT_VIDEO);
+    if (OUT_PART1 && p1End) await runLocal(entries.slice(0, p1End), OUT_PART1);
+    if (OUT_PART2 && p2Start != null) await runLocal(entries.slice(p2Start), OUT_PART2);
   } else {
     const tag = `ddb_demo_${LANG_MODE}_${Date.now()}`;
     const remoteDir = `/tmp/${tag}`;
-    const remoteTmp = `/tmp/${tag}.mp4`;
-    const manifestPath = path.join(FRAMES_DIR, "manifest.txt");
-    fs.writeFileSync(
-      manifestPath,
-      entries.map(({ file, count }) => `${path.basename(file)}\t${count}`).join("\n") + "\n"
-    );
+    const jobs = [{ manifest: "manifest_full.txt", remoteOut: `/tmp/${tag}_full.mp4`, localOut: OUT_VIDEO, kind: "mp4" }];
+    writeManifest(path.join(FRAMES_DIR, "manifest_full.txt"), entries);
+
+    if (OUT_PART1 && p1End) {
+      writeManifest(path.join(FRAMES_DIR, "manifest_p1.txt"), entries.slice(0, p1End));
+      jobs.push({ manifest: "manifest_p1.txt", remoteOut: `/tmp/${tag}_p1.mp4`, localOut: OUT_PART1, kind: "mp4" });
+    }
+    if (OUT_PART2 && p2Start != null) {
+      writeManifest(path.join(FRAMES_DIR, "manifest_p2.txt"), entries.slice(p2Start));
+      jobs.push({ manifest: "manifest_p2.txt", remoteOut: `/tmp/${tag}_p2.mp4`, localOut: OUT_PART2, kind: "mp4" });
+    }
+    if (OUT_GIF_Q4 && gifStart != null && gifEnd != null && gifEnd > gifStart) {
+      writeManifest(path.join(FRAMES_DIR, "manifest_gif.txt"), entries.slice(gifStart, gifEnd));
+      jobs.push({ manifest: "manifest_gif.txt", remoteOut: `/tmp/${tag}_q4.gif`, localOut: OUT_GIF_Q4, kind: "gif" });
+    }
+
     const encPyPath = path.join(FRAMES_DIR, "encode.py");
     fs.writeFileSync(
       encPyPath,
       [
         "import os, subprocess, sys",
-        `d, out = ${JSON.stringify(remoteDir)}, ${JSON.stringify(remoteTmp)}`,
-        `p = subprocess.Popen(['ffmpeg','-y','-loglevel','warning','-f','image2pipe','-vcodec','mjpeg','-framerate','${FPS}','-i','-','-c:v','libx264','-crf','17','-preset','medium','-pix_fmt','yuv420p','-movflags','+faststart',out], stdin=subprocess.PIPE)`,
-        "with open(os.path.join(d, 'manifest.txt')) as f:",
-        "    for line in f:",
-        "        name, cnt = line.strip().split('\\t')",
-        "        with open(os.path.join(d, name), 'rb') as jf:",
-        "            buf = jf.read()",
-        "        for _ in range(int(cnt)):",
-        "            p.stdin.write(buf)",
-        "p.stdin.close()",
-        "sys.exit(p.wait())",
+        `d = ${JSON.stringify(remoteDir)}`,
+        `jobs = ${JSON.stringify(jobs)}`,
+        `x264 = ${JSON.stringify(x264Flags)}`,
+        "for job in jobs:",
+        "    mpath = os.path.join(d, job['manifest'])",
+        "    out = job['remoteOut']",
+        "    if job['kind'] == 'mp4':",
+        `        cmd = ['ffmpeg','-y','-loglevel','warning','-f','image2pipe','-vcodec','mjpeg','-framerate','${FPS}','-i','-'] + x264 + [out]`,
+        "    else:",
+        `        vf = 'setpts=PTS/1.5,fps=10,scale=820:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4'`,
+        `        cmd = ['ffmpeg','-y','-loglevel','warning','-f','image2pipe','-vcodec','mjpeg','-framerate','${FPS}','-i','-','-vf',vf,'-loop','0',out]`,
+        "    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)",
+        "    with open(mpath) as f:",
+        "        for line in f:",
+        "            name, cnt = line.strip().split('\\t')",
+        "            with open(os.path.join(d, name), 'rb') as jf:",
+        "                buf = jf.read()",
+        "            for _ in range(int(cnt)):",
+        "                p.stdin.write(buf)",
+        "    p.stdin.close()",
+        "    rc = p.wait()",
+        "    if rc != 0:",
+        "        sys.exit(rc)",
         "",
       ].join("\n")
     );
     const rs = spawnSync("rsync", ["-az", `${FRAMES_DIR}/`, `${SSH_FFMPEG}:${remoteDir}/`], { stdio: "inherit" });
     if (rs.status !== 0) throw new Error("rsync frames failed");
     const enc = spawnSync("ssh", [SSH_FFMPEG, `python3 ${remoteDir}/encode.py`], { stdio: "inherit" });
+    const remoteFiles = jobs.map((j) => j.remoteOut).join(" ");
     if (enc.status !== 0) {
-      spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteTmp}`], { stdio: "ignore" });
+      spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteFiles}`], { stdio: "ignore" });
       throw new Error(`remote ffmpeg exited ${enc.status}`);
     }
-    const scp = spawnSync("scp", ["-q", `${SSH_FFMPEG}:${remoteTmp}`, OUT_VIDEO], { stdio: "inherit" });
-    spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteTmp}`], { stdio: "ignore" });
-    if (scp.status !== 0) throw new Error("scp failed");
+    for (const j of jobs) {
+      const scp = spawnSync("scp", ["-q", `${SSH_FFMPEG}:${j.remoteOut}`, j.localOut], { stdio: "inherit" });
+      if (scp.status !== 0) {
+        spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteFiles}`], { stdio: "ignore" });
+        throw new Error(`scp failed for ${j.localOut}`);
+      }
+      console.log(`Saved ${(fs.statSync(j.localOut).size / 1048576).toFixed(2)} MB -> ${j.localOut}`);
+    }
+    spawnSync("ssh", [SSH_FFMPEG, `rm -rf ${remoteDir} ${remoteFiles}`], { stdio: "ignore" });
   }
-  console.log(`Saved ${(fs.statSync(OUT_VIDEO).size / 1048576).toFixed(2)} MB -> ${OUT_VIDEO}`);
+  fs.writeFileSync(MARKERS_OUT, JSON.stringify(markers, null, 2));
+  console.log(`Wrote markers -> ${MARKERS_OUT}`);
 }
 
 async function main() {
-  console.log(`0. Preparing clean live cluster state (mode=${LANG_MODE})...`);
-  await cleanupTestData();
+  console.log(`0. Preparing clean live cluster state + Q4 InnoDB warm-up (mode=${LANG_MODE})...`);
+  await cleanupTestData({ warmup: true });
 
   const { proc: chromeProc, wsUrl, userDataDir } = await launchChrome(9337);
   const cdp = new CDPClient(wsUrl);
@@ -900,18 +1089,19 @@ async function main() {
     // CHAPTER 1: Cluster Monitor & Exact Sharding [F1 · F5]
     // =========================================================================
     console.log("Ch 1: Cluster Monitor & Exact Sharding [F1 + F5]");
-    await tl.setProgress(4);
+    await tl.setProgress(6);
     await tl.chapterSplash(1, 6, COPY.ch1Badge, COPY.ch1Title, "#38bdf8");
     await cdp.evalJS(`refreshMonitor()`);
     await sleep(700);
     await tl.setChapter(COPY.ch1Pill, "#38bdf8");
-
-    await tl.setProgress(8);
-    await tl.spotlight(`document.querySelector('#tab-monitor > .card').getBoundingClientRect()`, "#22c55e", COPY.c1aPin, 6, "inside");
-    await tl.say(COPY.c1aTag, COPY.c1aSay, "#22c55e");
-    await tl.hold(3800);
+    tl.mark("p1_monitor");
 
     await tl.setProgress(12);
+    await tl.spotlight(`document.querySelector('#tab-monitor > .card').getBoundingClientRect()`, "#22c55e", COPY.c1aPin, 6, "inside");
+    await tl.say(COPY.c1aTag, COPY.c1aSay, "#22c55e");
+    await tl.hold(3400);
+
+    await tl.setProgress(18);
     await tl.spotlight(`(() => {
       const rows = document.querySelectorAll('#nodes-tbody tr');
       if (rows.length < 4) return null;
@@ -919,157 +1109,193 @@ async function main() {
       return { left: r1.left, top: r1.top, width: r1.width, height: r2.bottom - r1.top };
     })()`, "#a78bfa", COPY.c1bPin, 4, "above");
     await tl.say(COPY.c1bTag, COPY.c1bSay, "#a78bfa");
-    await tl.hold(3400);
+    await tl.hold(3000);
 
     await tl.clearSpot();
-    await tl.scroll(520, 750);
-    await tl.setProgress(16);
+    await tl.scroll(520, 650);
+    await tl.setProgress(24);
     await tl.spotlight(`document.querySelector('#tab-monitor .grid-2').getBoundingClientRect()`, "#38bdf8", COPY.c1cPin, 6, "inside");
     await tl.say(COPY.c1cTag, COPY.c1cSay, "#38bdf8");
-    await tl.hold(3600);
+    await tl.hold(3200);
     await tl.clearSpot();
     await tl.hideSay();
-    await tl.scroll(0, 500);
+    await tl.scroll(0, 450);
 
     // =========================================================================
-    // CHAPTER 2: Distributed SQL Optimizer & Live Ablation [F2]
+    // CHAPTER 2: SAME-QUERY Q4 3-STEP OPTIMIZATION SHOWDOWN [F2]
     // =========================================================================
-    console.log("Ch 2: Distributed SQL Optimizer & Live Ablation [F2]");
-    await tl.setProgress(18);
+    console.log("Ch 2: Same-Query Q4 3-Step Optimization Showdown [F2]");
+    await tl.setProgress(30);
     await tl.chapterSplash(2, 6, COPY.ch2Badge, COPY.ch2Title, "#a78bfa");
     await tl.setChapter(COPY.ch2Pill, "#a78bfa");
     await tl.click(`document.querySelectorAll('nav button')[1]`, { color: "#a78bfa", waitMs: 250 });
 
-    // 2a. Live Ablation
-    await tl.setProgress(22);
+    // Lock exact Q4 SQL in the editor and explicitly start with Pruning=ON, Pushdown=ON, Local3Way=ON, Cache=ON
+    await cdp.evalJS(`(() => {
+      setSql(${JSON.stringify(Q4_SQL)});
+      document.getElementById('opt-pruning').checked = true;
+      document.getElementById('opt-pushdown').checked = true;
+      document.getElementById('opt-colocated').checked = true;
+      document.getElementById('opt-cache').checked = true;
+    })()`);
+    await tl.snap(4);
+    tl.mark("q4_gif_start");
+    tl.mark("p1_q4_step1");
+
+    // --- STEP 1: Turn OFF Local 3-Way Join + Redis Cache -> Hybrid Baseline (~6.7s) ---
+    await tl.setProgress(36);
     await tl.say(COPY.c2aPreTag, COPY.c2aPreSay, "#ef4444");
-    await tl.click(`document.querySelectorAll('.preset-btn')[6]`, { moveMs: 300, color: "#ef4444" });
-    await tl.click(`document.getElementById('opt-cache')`, { moveMs: 200, color: "#ef4444" });
-    await tl.click(`document.getElementById('opt-pruning')`, { moveMs: 180, color: "#ef4444" });
-    await tl.click(`document.getElementById('opt-pushdown')`, { moveMs: 180, color: "#ef4444" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 280, color: "#ef4444" });
-    await waitSql(cdp);
-    await sleep(200);
-    const baseMs = await readTiming(cdp);
-    await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#ef4444", COPY.c2aBasePin(baseMs));
-    await tl.say(COPY.c2aBaseTag, COPY.c2aBaseSay(baseMs), "#ef4444");
+    await tl.spotlight(`document.getElementById('opt-toggles-bar').getBoundingClientRect()`, "#ef4444", "Turning OFF Local 3-Way & Redis Cache", 6, "above");
+    await tl.click(`document.getElementById('pill-colocated')`, { moveMs: 320, color: "#ef4444" });
+    await tl.click(`document.getElementById('pill-cache')`, { moveMs: 260, color: "#ef4444" });
+    await tl.hold(800);
+    await tl.clearSpot();
+
+    await tl.setQ4Card(1, "running", "Running...", "Hybrid pulling ~259K candidate reads to Python...");
+    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 300, color: "#ef4444" });
+    // Concurrently animate a brief 1.1s running pulse while the real ~6.7s hybrid query completes
+    const hybridWait = waitSql(cdp, 90000);
+    for (let p = 0; p < 4; p++) {
+      await tl.setQ4Card(1, "running", `Running${".".repeat((p % 3) + 1)}`, "Hybrid pulling ~259K candidate reads to Python...");
+      await tl.hold(260);
+    }
+    await hybridWait;
+    await sleep(180);
+
+    const step1Info = await cdp.evalJS(`(() => ({
+      badges: document.getElementById('plan-badges').textContent,
+      title: document.getElementById('sql-result-title').textContent,
+    }))()`);
+    if (!step1Info.badges.includes("HYBRID_COLOCATED_SEMI_HASH_JOIN")) {
+      throw new Error("Expected HYBRID_COLOCATED_SEMI_HASH_JOIN in Step 1, got: " + step1Info.badges);
+    }
+    const q4HybridMs = Number(await readTiming(cdp));
+    const q4HybridFmt = q4HybridMs.toLocaleString("en-US", { maximumFractionDigits: 1 });
+    await tl.setQ4Card(1, "red", `${q4HybridFmt} ms`, `HYBRID_SEMI_HASH · ${step1Info.title}`);
+    await tl.spotlight(`document.getElementById('__q4-board').getBoundingClientRect()`, "#ef4444", COPY.c2aBasePin(q4HybridFmt), 6, "above");
+    await tl.say(COPY.c2aBaseTag, COPY.c2aBaseSay(q4HybridFmt), "#ef4444");
     await tl.hold(3000);
 
+    // --- STEP 2: SAME Q4 · Flip ONLY Local 3-Way Join ON (Redis STILL OFF!) -> ~6.7 ms (~1,000×!) ---
     await tl.clearSpot();
-    await tl.setProgress(26);
-    await tl.click(`document.getElementById('opt-pruning')`, { moveMs: 240, color: "#22c55e" });
-    await tl.click(`document.getElementById('opt-pushdown')`, { moveMs: 180, color: "#22c55e" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#22c55e" });
-    await waitSql(cdp);
-    await sleep(200);
-    const optMs = await readTiming(cdp);
-    if (Number(optMs) === 0) throw new Error("Cannot compare zero duration");
-    const speedup = Math.round(Number(baseMs) / Number(optMs));
-    await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#22c55e", COPY.c2aOptPin(optMs, speedup));
-    await tl.say(COPY.c2aOptTag, COPY.c2aOptSay(optMs, speedup), "#22c55e");
-    await tl.hold(3400);
+    await tl.setProgress(44);
+    tl.mark("p1_q4_step2");
+    await tl.say(COPY.c2aStep2ToggleTag, COPY.c2aStep2ToggleSay, "#22c55e");
+    await tl.spotlight(`document.getElementById('opt-toggles-bar').getBoundingClientRect()`, "#22c55e", "Flip Local 3-Way Join -> ON  (Redis stays OFF!)", 6, "above");
+    await tl.click(`document.getElementById('pill-colocated')`, { moveMs: 360, color: "#22c55e" });
+    await tl.hold(850);
+    await tl.clearSpot();
 
-    // 2b. Partition Pruning
+    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 300, color: "#22c55e" });
+    await waitSql(cdp);
+    await sleep(180);
+    const step2Info = await cdp.evalJS(`(() => ({
+      badges: document.getElementById('plan-badges').textContent,
+      title: document.getElementById('sql-result-title').textContent,
+    }))()`);
+    if (!step2Info.badges.includes("REPLICA_AWARE_COLOCATED_3WAY_JOIN") || step2Info.badges.includes("REDIS CACHE HIT")) {
+      throw new Error("Expected uncached REPLICA_AWARE_COLOCATED_3WAY_JOIN in Step 2, got: " + step2Info.badges);
+    }
+    const q4LocalMs = Number(await readTiming(cdp));
+    const q4Speedup = Math.max(1, Math.round(q4HybridMs / q4LocalMs));
+    await tl.setQ4Card(2, "green", `${q4LocalMs.toFixed(1)} ms`, `${q4Speedup.toLocaleString()}× FASTER · Local 3-Way (Cache OFF)`);
+    await tl.spotlight(`document.getElementById('__q4-board').getBoundingClientRect()`, "#22c55e", COPY.c2aOptPin(q4LocalMs.toFixed(1), q4Speedup.toLocaleString()), 6, "above");
+    await tl.say(COPY.c2aOptTag, COPY.c2aOptSay(q4LocalMs.toFixed(1), q4Speedup.toLocaleString()), "#22c55e");
+    await tl.hold(3300);
+
+    // --- STEP 3: SAME Q4 · Flip Redis Cache ON -> Prime + Repeat HIT (~1 ms) ---
     await tl.clearSpot();
-    await tl.setProgress(30);
-    await tl.click(`document.querySelectorAll('.preset-btn')[0]`, { moveMs: 280, color: "#38bdf8" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#38bdf8" });
+    await tl.setProgress(52);
+    tl.mark("p1_q4_step3");
+    await tl.say(COPY.c2aStep3ToggleTag, COPY.c2aStep3ToggleSay, "#38bdf8");
+    await tl.spotlight(`document.getElementById('opt-toggles-bar').getBoundingClientRect()`, "#38bdf8", "Flip Redis Cache -> ON (O(1) Versioned Key)", 6, "above");
+    await tl.click(`document.getElementById('pill-cache')`, { moveMs: 340, color: "#38bdf8" });
+    await tl.hold(700);
+    await tl.clearSpot();
+
+    // First click populates Redis cache (Cache MISS)
+    await tl.setQ4Card(3, "running", "Priming...", "1st run populates Redis O(1) version key");
+    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 280, color: "#38bdf8" });
+    await waitSql(cdp);
+    await tl.hold(450);
+
+    // Second click hits Redis cache (REDIS CACHE HIT!)
+    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 220, color: "#38bdf8" });
+    await waitSql(cdp);
+    await sleep(180);
+    const step3Info = await cdp.evalJS(`(() => ({
+      badges: document.getElementById('plan-badges').textContent,
+      title: document.getElementById('sql-result-title').textContent,
+    }))()`);
+    if (!step3Info.badges.includes("REDIS CACHE HIT")) {
+      throw new Error("Expected REDIS CACHE HIT in Step 3, got: " + step3Info.badges);
+    }
+    const q4CacheMs = Number(await readTiming(cdp));
+    const totSpeedup = Math.max(1, Math.round(q4HybridMs / Math.max(0.1, q4CacheMs)));
+    await tl.setQ4Card(3, "cyan", `${q4CacheMs.toFixed(2)} ms`, `REDIS HIT · ${totSpeedup.toLocaleString()}× vs Hybrid Baseline`);
+    await tl.spotlight(`document.getElementById('__q4-board').getBoundingClientRect()`, "#38bdf8", COPY.c2dCachePin(q4CacheMs.toFixed(2), totSpeedup.toLocaleString()), 6, "above");
+    await tl.say(COPY.c2dCacheTag, COPY.c2dCacheSay(q4CacheMs.toFixed(2)), "#38bdf8");
+    await tl.hold(3500);
+    tl.mark("q4_gif_end");
+
+    // --- Bonus Routing & Aggregation Checks (Cleanly separated after Q4 Showdown) ---
+    await tl.clearSpot();
+    await tl.hideQ4Board();
+    await tl.setProgress(60);
+    tl.mark("p1_pruning");
+    await tl.click(`document.querySelectorAll('.preset-btn')[0]`, { moveMs: 260, color: "#38bdf8" });
+    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 240, color: "#38bdf8" });
     await waitSql(cdp);
     await sleep(180);
     const p1Ms = await readTiming(cdp);
     await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#38bdf8", COPY.c2bPin(p1Ms));
     await tl.say(COPY.c2bTag, COPY.c2bSay, "#38bdf8");
-    await tl.hold(2800);
-
-    // 2c. Co-located 2-Way JOIN
-    await tl.clearSpot();
-    await tl.setProgress(33);
-    await tl.click(`document.querySelectorAll('.preset-btn')[2]`, { moveMs: 280, color: "#38bdf8" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#38bdf8" });
-    await waitSql(cdp);
-    await sleep(180);
-    const j2Ms = await readTiming(cdp);
-    await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#38bdf8", COPY.c2cPin(j2Ms));
-    await tl.say(COPY.c2cTag, COPY.c2cSay, "#38bdf8");
-    await tl.hold(2900);
-
-    // 2d. Replica-Aware 3-Way JOIN + Redis Cache HIT
-    await tl.clearSpot();
-    await tl.setProgress(37);
-    await tl.click(`document.getElementById('opt-cache')`, { moveMs: 240, color: "#a78bfa" });
-    await tl.click(`document.querySelectorAll('.preset-btn')[3]`, { moveMs: 260, color: "#a78bfa" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#a78bfa" });
-    await waitSql(cdp);
-    await sleep(180);
-    const j3Ms = await readTiming(cdp);
-    await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#a78bfa", COPY.c2dPin(j3Ms));
-    await tl.say(COPY.c2dTag, COPY.c2dSay, "#a78bfa");
-    await tl.hold(3300);
+    await tl.hold(2500);
 
     await tl.clearSpot();
-    await tl.setProgress(40);
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 240, color: "#22c55e" });
-    await waitSql(cdp);
-    await sleep(180);
-    const chMs = await readTiming(cdp);
-    await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#22c55e", COPY.c2dCachePin(chMs));
-    await tl.say(COPY.c2dCacheTag, COPY.c2dCacheSay(chMs), "#22c55e");
-    await tl.hold(2900);
-
-    // 2e. Cross-Shard 3-Way JOIN (Hybrid Semi-Hash)
-    await tl.clearSpot();
-    await tl.setProgress(43);
-    await tl.click(`document.querySelectorAll('.preset-btn')[4]`, { moveMs: 280, color: "#f59e0b" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#f59e0b" });
-    await waitSql(cdp);
-    await sleep(200);
-    const csMs = await readTiming(cdp);
-    await tl.spotlight(`document.getElementById('sql-plan-card').getBoundingClientRect()`, "#f59e0b", COPY.c2ePin(csMs));
-    await tl.say(COPY.c2eTag, COPY.c2eSay, "#f59e0b");
-    await tl.hold(3100);
-
-    // 2f. Two-Phase Distributed GROUP BY
-    await tl.clearSpot();
-    await tl.setProgress(46);
-    await tl.click(`document.querySelectorAll('.preset-btn')[5]`, { moveMs: 280, color: "#38bdf8" });
-    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 260, color: "#38bdf8" });
+    await tl.setProgress(66);
+    tl.mark("p1_groupby");
+    await tl.click(`document.querySelectorAll('.preset-btn')[5]`, { moveMs: 260, color: "#38bdf8" });
+    await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 240, color: "#38bdf8" });
     await waitSql(cdp);
     await sleep(180);
     await tl.spotlight(`document.getElementById('sql-result-card').getBoundingClientRect()`, "#38bdf8", COPY.c2fPin);
     await tl.say(COPY.c2fTag, COPY.c2fSay, "#38bdf8");
-    await tl.hold(3000);
+    await tl.hold(2600);
     await tl.clearSpot();
     await tl.hideSay();
 
     // =========================================================================
-    // CHAPTER 3: Live Be-Read & Top-5 HDFS Media [F3 · F4]
+    // CHAPTER 3 (PART 1 END): Live Be-Read & Daily Top-5 + HDFS Video [F3 · F4]
     // =========================================================================
-    console.log("Ch 3: Live Recompute Be-Read & Top-5 HDFS Multimedia [F3 + F4]");
-    await tl.setProgress(49);
+    console.log("Ch 3 (Part 1): Live Recompute Be-Read & Daily Top-5 HDFS Video [F3 + F4]");
+    await tl.setProgress(74);
     await tl.chapterSplash(3, 6, COPY.ch3Badge, COPY.ch3Title, "#f59e0b");
     await tl.setChapter(COPY.ch3Pill, "#f59e0b");
+    tl.mark("p1_beread");
 
     await tl.click(`document.querySelectorAll('nav button')[3]`, { color: "#f59e0b", waitMs: 350 });
     await tl.say(COPY.c3aPreTag, COPY.c3aPreSay, "#f59e0b");
     const prevBr = await cdp.evalJS(`document.getElementById('ha-output').textContent`);
-    await tl.click(`document.querySelectorAll('#tab-ha button.secondary')[0]`, { moveMs: 340, color: "#f59e0b" });
+    await tl.click(`document.querySelectorAll('#tab-ha button.secondary')[0]`, { moveMs: 320, color: "#f59e0b" });
     await waitHa(cdp, prevBr, 15000);
     await sleep(300);
     const brSec = await cdp.evalJS(`(() => { try { return JSON.parse(document.getElementById('ha-output').textContent).timing_sec.total; } catch { return null; } })()`);
     if (!Number.isFinite(brSec)) throw new Error("Missing operation timing: brSec");
     await tl.spotlight(`document.getElementById('ha-output').closest('.card').getBoundingClientRect()`, "#22c55e", COPY.c3aPin(brSec));
     await tl.say(COPY.c3aTag, COPY.c3aSay(brSec), "#22c55e");
-    await tl.hold(3400);
+    await tl.hold(3000);
 
     await tl.clearSpot();
     await tl.hideSay();
-    await tl.setProgress(54);
+    await tl.setProgress(86);
+    tl.mark("p1_daily_top5");
     await tl.click(`document.querySelectorAll('nav button')[2]`, { color: "#f59e0b", waitMs: 2000 });
     await waitImgs(cdp);
     await cdp.evalJS(`(() => { const v = document.querySelector('video'); if (v) { v.muted = true; v.preload = 'auto'; v.load(); } })()`);
     await tl.spotlight(`document.getElementById('pop-meta').closest('.card').getBoundingClientRect()`, "#f59e0b", COPY.c3bPin, 6, "above");
     await tl.say(COPY.c3bTag, COPY.c3bSay, "#f59e0b");
-    await tl.hold(3400);
+    await tl.hold(3200);
 
     await tl.clearSpot();
     const vidY = await cdp.evalJS(`(() => {
@@ -1077,7 +1303,7 @@ async function main() {
       const card = v?.closest('.article-card');
       return card ? Math.max(0, Math.round(window.scrollY + card.getBoundingClientRect().top - 76)) : 900;
     })()`);
-    await tl.scroll(vidY, 850);
+    await tl.scroll(vidY, 800);
     await cdp.evalJS(`(async () => {
       const v = document.querySelector('video');
       if (!v) return;
@@ -1086,13 +1312,14 @@ async function main() {
       await new Promise(r => { v.addEventListener('seeked', () => requestAnimationFrame(r), { once: true }); v.currentTime = 5.0; });
     })()`);
 
-    await tl.setProgress(59);
+    await tl.setProgress(100);
+    tl.mark("p1_hdfs_video");
     await tl.spotlight(`document.querySelector('video').parentElement.getBoundingClientRect()`, "#f59e0b", COPY.c3cPin, 6, "above");
     await tl.say(COPY.c3cTag, COPY.c3cSay, "#f59e0b");
     await tl.setCursor(false);
 
-    console.log("  Capturing 156 frame-accurate 24fps HDFS video playback frames (6.5s)...");
-    for (let i = 0; i < 156; i++) {
+    console.log("  Capturing 144 frame-accurate 24fps HDFS video playback frames (6.0s)...");
+    for (let i = 0; i < 144; i++) {
       const t = 5.0 + i / FPS;
       await cdp.evalJS(`new Promise(r => {
         const v = document.querySelector('video');
@@ -1104,13 +1331,39 @@ async function main() {
       })`);
       await tl.snap(1);
     }
+    tl.mark("part1_end");
 
+    // =========================================================================
+    // PART 2 START (Pablo): Clean 1.5s Part 2 Card -> Weekly/Monthly DBMS2
+    // =========================================================================
     await tl.clearSpot();
-    await tl.scroll(0, 650);
-    await tl.setProgress(64);
+    await tl.hideSay();
+    await cdp.evalJS(`window.scrollTo(0, 0)`);
+    await tl.setProgress(4);
     await cdp.evalJS(`(() => { const s = document.getElementById('pop-gran'); s.value = 'weekly'; loadBuckets(); })()`);
     await sleep(1400);
     await waitImgs(cdp);
+
+    tl.mark("part2_start");
+    await tl.showCard(`
+      <div style="text-align:center; max-width:1280px; padding:48px 66px; border-radius:26px;
+                  background:rgba(15,23,42,0.84); border:1.5px solid rgba(34,197,94,0.55);
+                  box-shadow:0 36px 100px rgba(0,0,0,0.78), 0 0 80px rgba(34,197,94,0.16);">
+        <div style="display:inline-block; background:linear-gradient(90deg,#22c55e,#38bdf8); color:#052e16;
+                    font-weight:900; font-size:15px; padding:6px 18px; border-radius:999px; margin-bottom:18px; letter-spacing:0.6px;">
+          ${COPY.part2Badge}
+        </div>
+        <h1 style="margin:0 0 14px; font-size:44px; font-weight:850; color:#f8fafc;">
+          ${COPY.part2Title}
+        </h1>
+        <div style="font-size:19px; color:#94a3b8; font-weight:600;">
+          ${COPY.part2Sub}
+        </div>
+      </div>
+    `, 1500, { fadeIn: 4, fadeOut: 5 });
+
+    tl.mark("p2_weekly");
+    await tl.setProgress(12);
     await tl.spotlight(`document.getElementById('pop-meta').closest('.card').getBoundingClientRect()`, "#22c55e", COPY.c3dWkPin, 6, "above");
     await tl.say(COPY.c3dWkTag, COPY.c3dWkSay, "#22c55e");
     await tl.hold(2700);
@@ -1125,7 +1378,7 @@ async function main() {
     await tl.hold(2600);
 
     await tl.clearSpot();
-    await tl.setProgress(67);
+    await tl.setProgress(22);
     await tl.click(`document.querySelector('#tab-popular button.warn')`, { moveMs: 300, color: "#f59e0b", waitMs: 1400 });
     await waitImgs(cdp);
     await tl.spotlight(`document.querySelector('#pop-articles .article-card')?.getBoundingClientRect()`, "#f59e0b", COPY.c3dVidPin);
@@ -1138,7 +1391,8 @@ async function main() {
     // CHAPTER 4: Distributed Dual-Replica CRUD & Cross-DC Migration [F2 · A4]
     // =========================================================================
     console.log("Ch 4: Distributed Dual-Replica CRUD & Cross-DC Migration [F2 + A4]");
-    await tl.setProgress(70);
+    await tl.setProgress(32);
+    tl.mark("p2_xa_crud");
     await tl.chapterSplash(4, 6, COPY.ch4Badge, COPY.ch4Title, "#ec4899");
     await tl.setChapter(COPY.ch4Pill, "#ec4899");
     await tl.click(`document.querySelectorAll('nav button')[1]`, { color: "#ec4899", waitMs: 250 });
@@ -1207,13 +1461,14 @@ async function main() {
     // CHAPTER 5: Cross-Host GTID Failover + Live Write + GTID Failback [A1]
     // =========================================================================
     console.log("Ch 5: Cross-Host GTID Failover + Live Write + GTID Failback [A1]");
-    await tl.setProgress(79);
+    await tl.setProgress(54);
     await tl.chapterSplash(5, 6, COPY.ch5Badge, COPY.ch5Title, "#ef4444");
     await tl.setChapter(COPY.ch5Pill, "#ef4444");
     await tl.click(`document.querySelectorAll('nav button')[3]`, { color: "#ef4444", waitMs: 350 });
 
     const prevFo = await cdp.evalJS(`document.getElementById('ha-output').textContent`);
     await tl.say(COPY.c5aPreTag, COPY.c5aPreSay, "#ef4444");
+    tl.mark("p2_failover");
     await tl.click(`document.querySelectorAll('#tab-ha button.danger')[0]`, { moveMs: 320, color: "#ef4444" });
     await waitHa(cdp, prevFo, 12000);
     await sleep(350);
@@ -1225,7 +1480,7 @@ async function main() {
 
     await tl.clearSpot();
     await tl.hideSay();
-    await tl.setProgress(83);
+    await tl.setProgress(62);
     await tl.click(`document.querySelectorAll('nav button')[0]`, { color: "#a78bfa", waitMs: 750 });
     await tl.spotlight(`(() => {
       const rows = document.querySelectorAll('#nodes-tbody tr');
@@ -1238,6 +1493,7 @@ async function main() {
 
     await tl.clearSpot();
     await tl.hideSay();
+    tl.mark("p2_probe_write");
     await tl.click(`document.querySelectorAll('nav button')[1]`, { color: "#22c55e", waitMs: 300 });
     await cdp.evalJS(`document.getElementById('opt-cache').checked = false; setSql("INSERT INTO user (timestamp, id, uid, name, gender, email, phone, dept, grade, language, region, role, preferTags, obtainedCredits) VALUES (1700000000001, 'u99992', '99992', 'failover_write_test', 'female', 'ha@ddb.edu', '13900009992', 'CS', 'PhD', 'zh', 'Beijing', 'student', 'science', 100)")`);
     await tl.click(`document.getElementById('btn-run-sql')`, { moveMs: 280, color: "#22c55e" });
@@ -1249,7 +1505,7 @@ async function main() {
 
     await tl.clearSpot();
     await tl.hideSay();
-    await tl.setProgress(87);
+    await tl.setProgress(72);
     await tl.click(`document.querySelectorAll('nav button')[3]`, { color: "#22c55e", waitMs: 350 });
     const prevFb = await cdp.evalJS(`document.getElementById('ha-output').textContent`);
     await tl.click(`document.querySelectorAll('#tab-ha button.success')[0]`, { moveMs: 320, color: "#22c55e" });
@@ -1284,7 +1540,8 @@ async function main() {
     // CHAPTER 6: Dynamic Scale-Out (+DBMS3) & Graceful Drop (-DBMS3) [A2·A3·A4]
     // =========================================================================
     console.log("Ch 6: Dynamic Scale-Out (+DBMS3) & Graceful Drop (-DBMS3) [A2 + A3 + A4]");
-    await tl.setProgress(90);
+    await tl.setProgress(82);
+    tl.mark("p2_scale_out");
     await tl.chapterSplash(6, 6, COPY.ch6Badge, COPY.ch6Title, "#38bdf8");
     await tl.setChapter(COPY.ch6Pill, "#38bdf8");
     await tl.click(`document.querySelectorAll('nav button')[3]`, { color: "#38bdf8", waitMs: 350 });
@@ -1301,7 +1558,7 @@ async function main() {
 
     await tl.clearSpot();
     await tl.hideSay();
-    await tl.setProgress(93);
+    await tl.setProgress(88);
     await tl.click(`document.querySelectorAll('nav button')[0]`, { color: "#22c55e", waitMs: 750 });
     await tl.spotlight(`document.querySelectorAll('#nodes-tbody tr')[4]?.getBoundingClientRect()`, "#22c55e", COPY.c6bPin, 4, "above");
     await tl.say(COPY.c6bTag, COPY.c6bSay, "#22c55e");
@@ -1320,7 +1577,8 @@ async function main() {
 
     await tl.clearSpot();
     await tl.hideSay();
-    await tl.setProgress(97);
+    await tl.setProgress(95);
+    tl.mark("p2_drain");
     await tl.click(`document.querySelectorAll('nav button')[3]`, { color: "#f59e0b", waitMs: 350 });
     const prevDrp = await cdp.evalJS(`document.getElementById('ha-output').textContent`);
     await tl.click(`document.querySelector('#tab-ha button.warn')`, { moveMs: 320, color: "#f59e0b" });
@@ -1343,6 +1601,7 @@ async function main() {
     // CLOSING VISUAL 3x3 SCORECARD (5.5s)
     // =========================================================================
     console.log("Closing Visual Scorecard");
+    tl.mark("p2_closing");
     await tl.setProgress(100);
     await tl.hideSay();
     const cardItem = (code, title, metric, accent) => `
@@ -1376,7 +1635,7 @@ async function main() {
     chromeProc.kill("SIGTERM");
     await sleep(350);
 
-    await encodeVideo(tl.entries);
+    await encodeVideo(tl.entries, tl.markers);
     await cleanupTestData();
     console.log("Cluster restored cleanly to pristine 2-node state.");
   } finally {

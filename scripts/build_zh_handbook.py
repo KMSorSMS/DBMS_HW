@@ -566,7 +566,7 @@ CHAPTER_2_BLOCKS = [
             "• 多数派规则要求「超过半数投票同意才能当主」。**3 台机（A/B/C）**过半只需 **2 票**——A 断网后，B+C 凑齐 2 票合法选主继续干活，孤立的 A 只有 1 票自动拒绝写入，天然防脑裂；而 **2 台机**过半必须 **2 票全票**——一旦网线断了，两边各自只有 1 票，要么两边全停写（没有高可用），要么允许 1 票当主（直接脑裂）！\n"
             "**③ 异步 GTID 权衡与模拟切换区分**：\n"
             "• **半同步复制（Semi-Sync）**要求主库每次提交必须等对端备库收到 binlog 回信才回复用户（能大幅减少丢数据，但每次提交和 XA 每阶段都多付一次跨机网络往返 `RTT`）。我们采用异步 GTID 换取日常低延迟，代价是主库骤停前几毫秒内尚未传到备库的最新提交存在丢失风险（行业叫 **`RPO > 0`**，RPO 即故障允许丢失的数据时间窗口）。\n"
-            "• **视频模拟 vs 真实停机**：视频里点击界面红色按钮看到的 `28.1 ms`（结尾卡片 `Sim 39 ms`）是**界面模拟升主**（不关 MySQL、跳过心跳检测）；而真正的 `docker stop` 容器停机端到端恢复是 **`2.21 s`**。"
+            "• **视频模拟 vs 真实停机**：视频里点击界面红色按钮看到的 `32.48 ms`（结尾卡片 `Sim 39 ms`）是**界面模拟升主**（不关 MySQL、跳过心跳检测）；而真正的 `docker stop` 容器停机端到端恢复是 **`2.21 s`**。"
         ),
     },
 
@@ -672,23 +672,23 @@ SLIDE_COACHING = {
         ],
     },
     6: {
-        "meaning": "实时 Web 控制台直观验证了 5 台 MySQL 节点主备延迟 0 秒、11 个分片目录以及两台各自存满 30,496 个数据块的 HDFS 节点（细节留在第 12 页视频开头展开，这里不重复）。接下来交棒给 Pablo 讲查询优化、XA 事务、HDFS 校验、真实容错与弹性扩容。",
-        "action": "左边正在自动循环播放真实集群监控动图！顺着动图点出上方 5 节点表和下方分片目录，最后一句微笑转向 Pablo，切到第 7 页完成交棒。",
+        "meaning": "实时 Web 控制台直观验证了 5 台 MySQL 节点主备延迟 0 秒、11 个分片目录以及两台各自存满 30,496 个数据块的 HDFS 节点。在交棒给 Pablo 之前，我们先紧接着看第 7 页的上半场双机真机实录演示视频！",
+        "action": "左边正在自动循环播放真实集群监控动图！顺着动图点出上方 5 节点表和下方分片目录，然后自然翻到第 7 页并单击视频画面开始播放你的 Part 1 专属视频（注意：现在还不交棒，播完第 7 页再一次性交给 Pablo！）。",
         "tips": [
             "**zero-second GTID lag**：备库追赶主库的延迟为 0 秒，说明主库写完的数据备库已经立刻同步好了。",
             "**30,496 blocks**：我们全套媒体一共有 30,496 个文件（10,000 文本 + 19,987 图片 + 509 视频），在 HDFS 里每个文件对应一个数据块，两台物理机各存满 30,496 块，一份都不缺。",
         ],
     },
-    7: {
-        "meaning": "【Pablo 部分，帮你听懂上下文】Pablo 会先承接你的交棒，讲 `sqlglot` 查询优化器怎么做分片裁剪、副本去重、两阶段加权聚合和本地连接下推。然后重点讲 Q4（查全站「读了科学文章且点赞」按阅读号排前 20 条的三表连接查询）公平对照实验——关掉 Redis、交替跑 10 组、校验前 20 行完全一致：混合方案把 25.9 万条候选阅读拉回 Python 内存做哈希连接排序花了 7.4 秒，而利用科学双副本把三表连接直接下推到两台 MySQL 本地排序只各回传最多 20 行，延迟暴降到 7.2 毫秒（快 1,030.7 倍）；最后点出开启 Redis 7 `O(1)` 缓存后峰值吞吐提升到 721.9 QPS。",
-        "action": "你站在一旁放松倾听，熟悉 Pablo 讲到的数字，同时准备第 12 页视频开头。",
+    8: {
+        "meaning": "【Pablo 部分，帮你听懂上下文】Pablo 会紧承你刚才在第 7 页视频里现场演示过的「同一条 Q4 从 6.8 秒骤降到 6.2 毫秒」的效果，从底层拆解 `sqlglot` 查询优化器为何能跑出千倍加速，并报出正式 10 轮对照实验的中位数：关闭 Redis、校验前 20 行完全一致下，混合方案把 ~25.9 万条候选阅读拉回 Python 内存做哈希连接排序花了 7.4 秒，而利用科学双副本把三表连接直接下推到两台 MySQL 本地排序只各回传最多 20 行，延迟暴降到 7.2 毫秒（快 1,030.7 倍）；最后点出开启 Redis 7 `O(1)` 缓存后峰值吞吐提升到 721.9 QPS。",
+        "action": "你在第 7 页交棒后可以完全放松倾听！左侧动图会 1.5× 速自动循环重放刚才同一条 Q4 的红→绿→蓝三步递进实测。",
         "tips": [
             "**semijoin cap（1,000-ID 阈值）**：不超过 1,000 篇文章时，协调器把文章 ID 拼成 `IN (...)` 发给数据库先筛；超过 1,000 个 ID 会让 SQL 长达几十 KB、拖慢 MySQL 解析甚至退化全表扫描，而 Q4 命中 4,500 篇科学文章超过上限，所以混合方案退回到拉回 Python 做哈希连接。",
             "**hash-joins（哈希连接）**：把 4,500 篇文章建成 Python 字典一步查表（避免 11.6 亿次笨循环）；混合方案慢到 7.4 秒的真正原因是跨网拉回 ~25.9 万条阅读并在 Python 内存里全量排序，而不是查表本身慢。",
             "**O(1) & QPS**：`O(1)` 表示改表时只需把版本号加 1 这固定一步就能让旧缓存瞬间失效，不用全量扫描；`QPS` 是每秒处理的查询次数（Queries Per Second）。",
         ],
     },
-    8: {
+    9: {
         "meaning": "【Pablo 部分】本地三表连接快的前提是两边的科学类副本不能出现一高一低的数据不一致。Pablo 会解释每当写入波及两台机器时（比如新增科学文章，或新增一条阅读同时同步刷新两边的 Be-Read 统计），协调器如何通过全局操作门 `OperationGate` + MySQL XA 两阶段提交 + SQLite 持久化决策日志来保证两边同生共死，并报出开启严格双 1 落盘后的真实写入耗时（单站 17 ms、双站阅读+统计 44 ms、百万行全量 Be-Read 重建 2.34 秒）。",
         "action": "左侧动图会实时播放科学文章在 DBMS1 和 DBMS2 双站同时增删改的过程。",
         "tips": [
@@ -697,7 +697,7 @@ SLIDE_COACHING = {
             "**flush-on-commit durability（双 1 落盘）**：MySQL 开启 `innodb_flush_log_at_trx_commit=1`（保本机断电不丢已准备/已提交数据）和 `sync_binlog=1`（保变更流水不丢、防主备永久脱节）。",
         ],
     },
-    9: {
+    10: {
         "meaning": "【Pablo 部分】这一页讲非结构化媒体与 Top-5 榜单。MySQL 只存文件路径指针，HDFS 真正存所有字节。关掉本地磁盘兜底后，我们对全部 30,496 个文件逐一做了 SHA-256 指纹核验，100% 一致（逻辑 15.6 GiB，双副本物理 31.5 GiB，0 丢失块）。Top-5 榜单日榜查榜走 DBMS1、周/月榜走 DBMS2，冷查返回接口结果和正文预览只要 17–32 ms（Redis 缓存下 <0.4 ms），图片和 HTTP 206 视频再单独流式播放。",
         "action": "左侧动图里真正的 HDFS 视频会直接在 PPT 页面中流畅播放！",
         "tips": [
@@ -706,7 +706,7 @@ SLIDE_COACHING = {
             "**HTTP 206**：字节范围分段传输协议——普通 `HTTP 200` 必须从头下完才能拖进度条，`HTTP 206` 只按播放位置发一小段字节，支持秒开和随意快进拖动。",
         ],
     },
-    10: {
+    11: {
         "meaning": "【Pablo 部分】这一页讲高可用容错。为了做真实测试，我们直接用 `docker stop` 强行杀掉了主机一的 DBMS1 容器。从第一次心跳失联算起经过 1.54 秒确认失联，协调器先在备库跑 `XA RECOVER` 确认没有卡在半路的准备态事务，再用 25 毫秒把主机二的热备库升为主库，从客户端首次读失败到成功读回全部 5,957 位北京用户一共只花了 2.21 秒；主库重启后先经 `GTID_SUBSET` 校验无历史分叉、再追平备库新事务，1.19 秒安全回切。同时坦诚交代异步 GTID 避免了每次提交的跨机网络往返，并区分真实停机实验与视频里的界面模拟升主。",
         "action": "左侧动图展示备库升主、监控翻紫并在备库直接写入新用户的真实画面。",
         "tips": [
@@ -715,9 +715,9 @@ SLIDE_COACHING = {
             "**commit-path RTT**：每次提交路径上必须等待的跨机网络往返时间（Round-Trip Time）；异步 GTID 不在提交路径上等对端回信，所以日常写入更快，但极端断电时存在丢最新几毫秒提交的风险。",
         ],
     },
-    11: {
-        "meaning": "【Pablo 部分】最后一页技术页讲弹性扩缩容和跨机迁移。加入 DBMS3 会把科技文章、科技 Be-Read 以及周/月榜这 4 个分片共 11,022 行在 901 毫秒内原子搬过去，并做目标端整行回读核验；重启协调器后靠 SQLite 持久化目录依然精准返回 10,000 篇文章；优雅排空下线 DBMS3 回迁耗时约 1 秒。另外，把某位用户的地区从北京改成香港，系统用 49 毫秒通过 XA 2PC 把用户本人和他的全部阅读记录真正跨物理主机从 `qjh000` 搬到 `qjh002`。最后 Pablo 会点名交给你开启第 12 页的完整演示视频！",
-        "action": "听到 Pablo 说 “Now let's watch the live demo—Liam will start us off.” 时，准备好切到第 12 页点击视频播放，开启你的 73 秒视频解说！",
+    12: {
+        "meaning": "【Pablo 部分】最后一页技术页讲弹性扩缩容和跨机迁移。加入 DBMS3 会把科技文章、科技 Be-Read 以及周/月榜这 4 个分片共 11,022 行在 901 毫秒内原子搬过去，并做目标端整行回读核验；重启协调器后靠 SQLite 持久化目录依然精准返回 10,000 篇文章；优雅排空下线 DBMS3 回迁耗时约 1 秒。另外，把某位用户的地区从北京改成香港，系统用 49 毫秒通过 XA 2PC 把用户本人和他的全部阅读记录真正跨物理主机从 `qjh000` 搬到 `qjh002`。最后 Pablo 会直接翻到第 13 页，播放他的下半场专属演示视频！",
+        "action": "无需再次交棒！Pablo 会自己翻到第 13 页播放 Part 2 视频，结束后停在九宫格卡片上共同进入 Q&A。",
         "tips": [
             "**read-back checks（整行回读核验）**：分片按批复制到目标库后，把刚写入的**整行数据逐列回读比对**确认一字不差，再只用 `DELETE WHERE pk IN (...)` 精确删源库（绝不用 `WHERE category='technology'` 宽泛条件删，防误删搬迁期间的新数据）。",
             "**draining（优雅排空）**：下线 DBMS3 时不是粗暴断电，而是先停新请求、等手头在途请求做完、把全部 11,022 行安全搬回 DBMS2 才把节点标记下线。",
@@ -725,22 +725,25 @@ SLIDE_COACHING = {
     },
 }
 
-DEMO_MEANING_ZH = {
+DEMO_PART1_MEANING_ZH = {
     "00:00": "屏幕上是我们在实验室运行的两台真实服务器，我们先从集群监控页看起。",
-    "00:07": "最上面两行是主库，接着两行是它们跨主机的热备库、延迟 0 秒；下面展示的是 11 个分片归属和两个存满 30,496 块的 HDFS 节点。",
-    "00:21": "切到 SQL 工作台，这里先关再开优化开关来直观演示「执行计划」（数据库决定怎么查数据的路线图）的变化——注意这和刚才 Pablo 讲的公平 Q4 对比实验是分开的。",
-    "00:32": "加上北京过滤条件会直接跳过 DBMS2；查科学类文章时，两端本地完成三表连接，再点一次直接命中 Redis 缓存。",
-    "00:47": "把科技类文章也放进来时（科技类只在 DBMS2 有一份，主机 1 本地没有），系统自动切换成跨分片「混合连接」（各算一部分再回协调器拼接）。",
-    "00:53": "接着两阶段聚合下推把北京（5,957 位）和香港（4,043 位）两个地区的用户数干净地汇总成两条精确分组结果。",
-    "00:57": "这里从 100 万条阅读里用 2.1 秒全量重建了 Be-Read 统计表。",
-    "01:01": "进入日榜 Top-5（日榜榜单走 DBMS1），里面的正文和图片全部严格从 HDFS 读取。",
-    "01:05": "这段视频也是直接从 HDFS 流式播出来的。接下来交给 Pablo 讲解后半段演示。",
-    "01:13": "【Pablo】切到周榜和月榜时自动路由到 DBMS2，重复查询命中 Redis，还能跨双站点搜索带视频的文章。",
-    "01:23": "【Pablo】接下来通过 XA 2PC 在两台主库同步新增、修改、删除科学文章，再修改用户地区，把用户和他的阅读记录一起跨主机迁移。",
-    "01:43": "【Pablo】点击模拟升主（跳过心跳检测，区别于单独的 2.21 秒真停容器实验），监控页立刻把北京流量切到主机二的热备库。",
-    "01:51": "【Pablo】在升主后的备库写入一条用于验证的测试探针用户（`uid=99992`），等 DBMS1 恢复后执行 GTID 回切，最后在恢复的主库把这位用户原样读回验证。",
-    "02:05": "【Pablo】接着把 DBMS3 加入集群，1 秒内原子搬走 11,022 行科技与榜单数据，此时三节点查文章总数依然精确等于 10,000。",
-    "02:18": "【Pablo】优雅下线排空 DBMS3 把所有数据安全搬回。到这里全部核心与加分功能演示完毕，谢谢大家，欢迎老师提问。",
+    "00:05": "最上面两行是主库，接着两行是它们跨主机的热备库、延迟 0 秒；下面展示的是 11 个分片归属和两个存满 30,496 块的 HDFS 节点。",
+    "00:18": "现在看**完全相同的同一条 Q4 三表连接**：把本地三表开关和 Redis 缓存开关都点成红灯（OFF），混合基线耗时 **6.8 秒**（6,840.6 ms）。",
+    "00:24": "现在**只把「Local 3-Way Join」点成绿灯（ON）**——注意 Redis 依然保持红灯关闭——同一条查询瞬间骤降到 **6.2 毫秒**，直接快了 **1,099 倍**！",
+    "00:30": "最后把 **Redis 缓存**点成绿灯，再点一次执行直接命中我们的 `O(1)` 版本号缓存，只需 **2.6 毫秒**（2.65 ms），而且下方 20 行结果一字不差。",
+    "00:36": "再补充展示两项优化：加上北京条件时分片裁剪直接跳过 `DBMS2`；按地区 `GROUP BY` 经两阶段下推精确合并计数与均分。",
+    "00:44": "这里一键从 100 万条阅读记录里用约 2 秒（2.18 s）全量重建了 `Be-Read` 统计表。",
+    "00:49": "切到日榜 Top-5（自动路由 `DBMS1`），文章正文和图片全部严格从 HDFS 读取。",
+    "00:53": "这段视频也是直接从 HDFS 实时流式播出来的。接下来把舞台交给 Pablo，由他深入讲解 Q4 千倍加速背后的原理、XA 事务、高可用与扩容。",
+}
+
+DEMO_PART2_MEANING_ZH = {
+    "00:00": "【Pablo】下半场先看周榜和月榜，自动路由到 `DBMS2`，重复查询命中 Redis，并跨双站点列出精选 HDFS 视频文章。",
+    "00:11": "【Pablo】接着通过 XA 2PC 在两台主库同步新增、修改、删除科学文章，再修改用户地区，把用户和他的阅读记录一起跨主机从 `qjh000` 迁移到 `qjh002`。",
+    "00:32": "【Pablo】点击模拟升主（跳过心跳检测，区别于单独的 2.21 秒真停容器实验），监控页立刻把北京流量切到主机二的热备库。",
+    "00:39": "【Pablo】在升主后的备库写入一条用于验证的测试探针用户（`uid=99992`），等 `DBMS1` 恢复后执行 GTID 回切，最后在恢复的主库把这位用户原样读回验证。",
+    "00:52": "【Pablo】接着把 `DBMS3` 加入集群，1 秒内原子搬走 11,022 行科技与榜单数据，此时三节点查文章总数依然精确等于 10,000。",
+    "01:06": "【Pablo】优雅排空下线 `DBMS3` 把所有数据安全搬回，画面自动停在九宫格总结页——全部核心与加分功能演示完毕，谢谢大家，欢迎老师提问。",
 }
 
 
@@ -872,11 +875,11 @@ QA_COACHING = {
     15: {
         "novice": (
             "答辩时看到三个不同的切换时间千万别慌，它们测的是三件完全不同的实验：\n"
-            "• **① `28.1 ms` / `Sim 39 ms`（界面模拟升主）**：视频里点击网页红色按钮看到的 `28.1 ms`（以及结尾卡片 `Sim 39 ms`，即 12 月 22 日模拟基准中位数 `38.7 ms`），是界面触发的模拟切换——MySQL 进程其实没关，跳过了心跳故障检测，纯测切换路由的动作；\n"
+            "• **① `32.48 ms` / `Sim 39 ms`（界面模拟升主）**：视频里点击网页红色按钮看到的 `32.48 ms`（以及结尾卡片 `Sim 39 ms`，即 12 月 22 日模拟基准中位数 `38.7 ms`），是界面触发的模拟切换——MySQL 进程其实没关，跳过了心跳故障检测，纯测切换路由的动作；\n"
             "• **② `2.21 s`（2,206.2 ms，真实容器宕机实验）**：我们在外部真执行 `docker stop ddb-dbms1` 强行杀掉主机 1 的主库容器，从**第 1 次心跳失联起算**经过一个 1.5 秒周期发生第 2 次失联并复核确认（共 `1.54 s` 触发切主）+ **`24.83 ms`** 备库升主，一直计时到客户端在主机 2 成功读回全部 5,957 名北京用户才算恢复；\n"
-            "• **③ `1.19 s`（安全回切）**：老主库重启后经 GTID 校验无分叉、追平故障期新事务并切回的耗时。（视频里 Be-Read 重建 2.12 秒 vs 第 8 页基准快照 2.34 秒，也是两次独立运行的正常波动。）"
+            "• **③ `1.19 s`（安全回切）**：老主库重启后经 GTID 校验无分叉、追平故障期新事务并切回的耗时。（视频里 Be-Read 重建 2.18 秒 vs 第 9 页基准快照 2.34 秒，也是两次独立运行的正常波动。）"
         ),
-        "en_quick": "28.1 ms (live video) and 38.7 ms (Dec 22 benchmark) measure UI-triggered simulated promotion only, skipping detection while MySQL stays up. 2.21 s is our separate real docker stop ddb-dbms1 outage test—1.54 s from the first missed probe (one 1.5 s sweep + second miss + confirmation) plus 24.83 ms promotion until 5,957 Beijing users read cleanly—followed by 1.19 s GTID failback.",
+        "en_quick": "32.48 ms (live video) and 38.7 ms (Dec 22 benchmark) measure UI-triggered simulated promotion only, skipping detection while MySQL stays up. 2.21 s is our separate real docker stop ddb-dbms1 outage test—1.54 s from the first missed probe (one 1.5 s sweep + second miss + confirmation) plus 24.83 ms promotion until 5,957 Beijing users read cleanly—followed by 1.19 s GTID failback.",
     },
     16: {
         "novice": (
@@ -950,11 +953,11 @@ QA_COACHING = {
 
 SCHEDULE_HEADERS = ["阶段", "主讲人", "时间窗口", "时长", "语速参考（WPM = 每分钟英文词数）"]
 SCHEDULE_ROWS = [
-    ["第 1–6 页（封面、三通路、双机架构、五表分片、批量导入、实时监控动图）", "**Ziwei Yuan (Liam)**", "`00:00–02:18`", "2 分 18 秒", "~113 WPM（从容自然）"],
-    ["第 7–11 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含实机动图）", "**Pablo Biedma**", "`02:18–04:54`", "2 分 36 秒", "~115 WPM（紧凑从容）"],
-    ["第 12 页完整视频上半场（监控、SQL 裁剪/连接、Be-Read、日榜与视频）", "**Ziwei Yuan (Liam)**", "视频 `00:00–01:13`", "1 分 13 秒", "~93 WPM（留有余量）"],
-    ["第 12 页完整视频下半场（周/月榜、XA 写与迁区、主备切换、DBMS3 扩缩容）", "**Pablo Biedma**", "视频 `01:13–02:27`", "1 分 14 秒", "~105 WPM（留有余量）"],
-    ["**合计（含约 15 秒切页与启动视频缓冲）**", "**~50/50 均分**", "**约 07:36**", "**稳控 8 分钟内**", "**预留 2 分钟+ 给 QA**"],
+    ["第 1–6 页（封面、三通路、双机架构、五表分片、批量导入、实时监控动图）", "**Ziwei Yuan (Liam)**", "`00:00–02:18`", "2 分 18 秒", "~114 WPM（从容自然）"],
+    ["第 7 页独立演示视频 Part 1（监控、Q4 三步同句对照、Be-Read、日榜与视频）", "**Ziwei Yuan (Liam)**", "视频 `00:00–00:59`", "0 分 59 秒", "~121 WPM（播完一次性交棒）"],
+    ["第 8–12 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含动图）", "**Pablo Biedma**", "`03:17–05:53`", "2 分 36 秒", "~116 WPM（紧凑从容）"],
+    ["第 13 页独立演示视频 Part 2（周/月榜、XA 写与迁区、主备切换、DBMS3 扩缩容）", "**Pablo Biedma**", "视频 `00:00–01:17`", "1 分 17 秒", "~102 WPM（停在九宫格收尾）"],
+    ["**合计（全场仅交棒 1 次，含约 15 秒切页缓冲）**", "**~50/50 均分**", "**约 07:25**", "**稳控 8 分钟内**", "**预留 2 分钟+ 给 QA**"],
 ]
 
 
@@ -1090,16 +1093,18 @@ FOOTER_LINKS = [
     ("12/22 双机快照", "report/verified_revision_results.json"),
     ("12/23 复测快照", "report/post_pr2_verification_2026_12_23.json"),
     ("部署核对清单", "DEMO_CHECKS.md"),
-    ("英文演示视频", "demo_walkthrough_en.mp4"),
+    ("演示视频 Part 1 (Liam)", "demo_walkthrough_en_part1_liam.mp4"),
+    ("演示视频 Part 2 (Pablo)", "demo_walkthrough_en_part2_pablo.mp4"),
+    ("完整合并演示视频", "demo_walkthrough_en.mp4"),
 ]
 
 
 def build_markdown() -> str:
     md: list[str] = []
-    md.append(f"# {dc.META['title_zh']} — 零基础全景答辩手册（8 分钟精炼版）")
+    md.append(f"# {dc.META['title_zh']} — 零基础全景答辩手册（8 分钟单次交棒版）")
     md.append("")
-    md.append("> **团队成员**：Ziwei Yuan (Liam) `2026310771`（组长 · Slides 1–6 & 视频 00:00–01:13） / Pablo Biedma `2026380020`（Slides 7–11 & 视频 01:13–02:27）  ")
-    md.append("> **答辩日期**：2026 年 12 月 29 日  ｜  **目标时长**：约 **7 分 36 秒 – 8 分 00 秒**（稳留 **2 分钟+** 给老师 Q&A）")
+    md.append("> **团队成员**：Ziwei Yuan (Liam) `2026310771`（组长 · Slides 1–6 + 第 7 页视频 Part 1） / Pablo Biedma `2026380020`（Slides 8–12 + 第 13 页视频 Part 2）  ")
+    md.append("> **答辩日期**：2026 年 12 月 29 日  ｜  **目标时长**：约 **7 分 25 秒 – 7 分 50 秒**（稳留 **2 分钟+** 给老师 Q&A）")
     md.append("")
     md.append(
         "**阅读说明**：这本手册专门为零数据库基础的同学设计——**开头不放死记硬背的术语表**，每个专业机制都会在用到它的那一段讲透「**是什么 → 会出什么问题 → 我们怎么解决**」；"
@@ -1117,13 +1122,13 @@ def build_markdown() -> str:
     md.append("")
 
     # Chapter 3
-    md.append("## 第三章：8 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）")
+    md.append("## 第三章：8 分钟双人答辩实操讲稿（13 页单次交棒版，含中文意译与术语贴士）")
     md.append("")
     md.append(dc.META["budget_zh"])
     md.append("")
     md.append(
-        "第 6–11 页已直接内嵌 **1.5× 速自动循环的实机演示 GIF 动图**；"
-        "第 12 页保留完整 **02:27 无声英文演示视频**（在 PowerPoint 放映模式下点击离线播放，备用文件：[demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)）。问答阶段停留在第 12 页即可。"
+        "第 6 页与第 8–12 页已内嵌 **1.5× 速自动循环实机演示 GIF 动图**（第 8 页为同一条 Q4 红→绿→蓝三步递进实测动图）；"
+        "**第 7 页（Liam · 00:59）与第 13 页（Pablo · 01:17）分别独立嵌入高清无声 MP4 视频**（1 秒关键帧编码 + 底部留白防遮挡条：放映时**单击视频即可原地暂停/续播**，鼠标移到视频底部即可**秒级拖动进度条**；备用文件：[demo_walkthrough_en_part1_liam.mp4](demo_walkthrough_en_part1_liam.mp4) 与 [demo_walkthrough_en_part2_pablo.mp4](demo_walkthrough_en_part2_pablo.mp4)）。问答阶段停留在第 13 页结尾九宫格卡片即可。"
         "下表中的 **`WPM`** 指每分钟讲的英文词数（Words Per Minute），日常从容演讲一般在 110–130 WPM 之间。"
     )
     md.append("")
@@ -1136,7 +1141,7 @@ def build_markdown() -> str:
     # Liam Main Talk
     md.append("## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–02:18）")
     md.append("")
-    md.append("从第 1 页封面开始，放轻松、照着自然语速讲；第 6 页最后一句微笑交棒给 Pablo 并翻到第 7 页。")
+    md.append("从第 1 页封面开始，放轻松、照着自然语速讲；第 6 页讲完后自然翻到第 7 页，单击播放你的 Part 1 专属视频（此时还不交棒）。")
     md.append("")
     for s in dc.MAIN_SLIDES[:6]:
         c = SLIDE_COACHING[s["num"]]
@@ -1150,20 +1155,20 @@ def build_markdown() -> str:
             md.append(f"- **本页术语秒懂**：{tip}")
         md.append("")
 
-    # Liam Demo
-    md.append("## Liam   /   演示视频上半场解说（Slide 12 · 视频 00:00–01:13）")
+    # Liam Demo Part 1
+    md.append("## Liam   /   独立演示视频 Part 1 解说（Slide 7 · 00:00–00:59 · 播完一次性交棒）")
     md.append("")
-    md.append("切到第 12 页点击视频后开始计时。不需要死盯秒表，**直接看屏幕上的画面变化开口就行**，01:11 前说完交棒给 Pablo。")
+    md.append("翻到第 7 页，单击视频画面即可播放（中途随时单击暂停、悬停底部秒拖进度条）。不需要死盯秒表，**直接跟着画面红→绿→蓝开关变化开口就行**，00:53 HDFS 视频播放完毕后一次性交棒给 Pablo（翻到第 8 页）。")
     md.append("")
-    for cue in [x for x in dc.DEMO_CUES if x["speaker"] == "Liam"]:
+    for cue in dc.DEMO_PART1_CUES:
         md.append(f"**{cue['ts']}** *[{cue['trigger_zh']}]*  {cue['spoken']}")
-        md.append(f"> 中文意思：{DEMO_MEANING_ZH[cue['ts']]}")
+        md.append(f"> 中文意思：{DEMO_PART1_MEANING_ZH[cue['ts']]}")
         md.append("")
 
     # Pablo Main Talk
-    md.append("## Pablo   /   下半场主讲稿（Slides 7–11 · 02:18–04:54）")
+    md.append("## Pablo   /   下半场主讲稿（Slides 8–12 · 03:17–05:53）")
     md.append("")
-    md.append("以下为 Pablo 主讲内容（保留完整英文原稿，并附上每页中文梗概与术语速解，方便你听懂衔接、在第 11 页结束时顺畅接回第 12 页视频）。")
+    md.append("以下为 Pablo 主讲内容（保留完整英文原稿，并附上每页中文梗概与术语速解，方便你听懂衔接；第 8 页直接承接你第 7 页视频刚展示过的 Q4 千倍加速效果）。")
     md.append("")
     for s in dc.MAIN_SLIDES[6:]:
         c = SLIDE_COACHING[s["num"]]
@@ -1177,14 +1182,14 @@ def build_markdown() -> str:
             md.append(f"- **关键术语速解**：{tip}")
         md.append("")
 
-    # Pablo Demo
-    md.append("## Pablo   /   演示视频下半场解说（Slide 12 · 视频 01:13–02:27）")
+    # Pablo Demo Part 2
+    md.append("## Pablo   /   独立演示视频 Part 2 解说（Slide 13 · 00:00–01:17 · 九宫格收尾）")
     md.append("")
-    md.append("01:13 画面切到周榜（绿色 `DBMS2` 框）时 Pablo 接手；01:43 红色模拟故障卡片弹出后讲解；02:22 九宫格总结收尾并邀请老师提问。")
+    md.append("第 12 页讲完后 Pablo 直接翻到第 13 页单击播放 Part 2（无需来回交棒）；00:32 红色模拟故障卡片弹出后讲解；01:11 九宫格总结页收尾并共同邀请老师提问。")
     md.append("")
-    for cue in [x for x in dc.DEMO_CUES if x["speaker"] == "Pablo"]:
+    for cue in dc.DEMO_PART2_CUES:
         md.append(f"**{cue['ts']}** *[{cue['trigger_zh']}]*  {cue['spoken']}")
-        md.append(f"> 中文意思：{DEMO_MEANING_ZH[cue['ts']]}")
+        md.append(f"> 中文意思：{DEMO_PART2_MEANING_ZH[cue['ts']]}")
         md.append("")
 
     md.append("---")
@@ -1255,17 +1260,16 @@ def render_pdf(out_pdf: Path):
             </div>""")
         return "".join(blocks)
 
-    def render_demo_html(speaker):
-        accent = "#1D4ED8" if speaker == "Liam" else "#006D68"
+    def render_demo_html(cues, meaning_map, accent):
         rows = []
-        for cue in [x for x in dc.DEMO_CUES if x["speaker"] == speaker]:
+        for cue in cues:
             rows.append(f"""
             <div class="demo-row">
               <div class="dts" style="color:{accent};">{html_lib.escape(cue['ts'])}</div>
               <div class="dbody">
                 <div class="dtrig">画面信号：{md_inline_to_html(cue['trigger_zh'])}</div>
                 <div class="den">{html_lib.escape(cue['spoken'])}</div>
-                <div class="dzh">中文：{md_inline_to_html(DEMO_MEANING_ZH[cue['ts']])}</div>
+                <div class="dzh">中文：{md_inline_to_html(meaning_map[cue['ts']])}</div>
               </div>
             </div>""")
         return "".join(rows)
@@ -1416,7 +1420,7 @@ code {{ font-family: "SF Mono", Menlo, monospace; font-size: 9px; background: #F
 <div class="cover">
   <div class="kicker">DISTRIBUTED DATABASE SYSTEMS · 2026-12-29 FINAL DEFENSE HANDBOOK</div>
   <h1>面向跨地域文章阅读的分布式数据库系统 — 零基础全景答辩手册</h1>
-  <div class="meta">Ziwei Yuan (Liam) 2026310771（组长 · Slides 1–6 &amp; 视频上半场）  ｜  Pablo Biedma 2026380020（Slides 7–11 &amp; 视频下半场）  ｜  目标时长约 07:36（稳留 2 分钟+ 给 Q&amp;A）</div>
+  <div class="meta">Ziwei Yuan (Liam) 2026310771（组长 · Slides 1–6 + 第 7 页视频 Part 1）  ｜  Pablo Biedma 2026380020（Slides 8–12 + 第 13 页视频 Part 2）  ｜  目标时长约 07:25（稳留 2 分钟+ 给 Q&amp;A）</div>
   <div class="note">
     <strong>阅读说明：</strong>这本手册专门为零数据库基础的同学编写——<strong>开头不放死记硬背的术语表</strong>，每个专业机制都会在用到它的那一段讲透「<strong>是什么 → 会出什么问题 → 我们怎么解决</strong>」；每一章、每一道 Q&amp;A 都 100% 独立自洽，假设你只看这一份文档就能完全听懂整套系统怎么工作、上台怎么讲、以及老师会怎么问。
   </div>
@@ -1427,26 +1431,26 @@ code {{ font-family: "SF Mono", Menlo, monospace; font-size: 9px; background: #F
 {ch2_html}
 
 <div class="pb"></div>
-<h2 class="ch">第三章：8 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）</h2>
-<p>{md_inline_to_html(dc.META['budget_zh'])} 第 6–11 页已内嵌 <strong>1.5× 速自动循环实机动图</strong>，第 12 页嵌入完整 <strong>02:27 无声英文视频</strong>（备用文件 <code>demo_walkthrough_en.mp4</code>）。下表中的 <code>WPM</code> 指每分钟讲的英文词数（Words Per Minute），日常从容演讲一般在 110–130 WPM。</p>
+<h2 class="ch">第三章：8 分钟双人答辩实操讲稿（13 页单次交棒版，含中文意译与术语贴士）</h2>
+<p>{md_inline_to_html(dc.META['budget_zh'])} 第 6 页与第 8–12 页已内嵌 <strong>1.5× 速自动循环实机动图</strong>，<strong>第 7 页（Liam · 00:59）与第 13 页（Pablo · 01:17）</strong>各自独立嵌入高清无声 MP4 视频（1 秒关键帧 + 底部留白防遮挡条：放映时<strong>单击画面暂停/续播</strong>，悬停底部随时拖进度条；备用文件 <code>demo_walkthrough_en_part1_liam.mp4</code> 与 <code>demo_walkthrough_en_part2_pablo.mp4</code>）。下表中的 <code>WPM</code> 指每分钟讲的英文词数（Words Per Minute），日常从容演讲一般在 110–130 WPM。</p>
 {render_schedule_html()}
 
 <h3 class="sec" style="color:#1D4ED8;">Liam 上半场主讲稿（Slides 1–6 · 00:00–02:18）</h3>
-<p>从第 1 页封面开始，放轻松按自然语速讲；第 6 页最后一句微笑交棒给 Pablo 并翻到第 7 页。</p>
+<p>从第 1 页封面开始，放轻松按自然语速讲；第 6 页讲完自然翻到第 7 页，单击视频播放你的 Part 1（此时还不交棒）。</p>
 {render_slides_html(dc.MAIN_SLIDES[:6], True)}
 
-<h3 class="sec" style="color:#1D4ED8;">Liam 演示视频上半场解说（Slide 12 · 视频 00:00–01:13）</h3>
-<p>切到第 12 页点击播放视频即可。不用死盯秒表，<strong>直接看屏幕画面变化开口就行</strong>，01:11 前讲完交棒给 Pablo。</p>
-{render_demo_html("Liam")}
+<h3 class="sec" style="color:#1D4ED8;">Liam 独立演示视频 Part 1 解说（Slide 7 · 视频 00:00–00:59 · 播完一次性交棒）</h3>
+<p>翻到第 7 页单击视频画面即可播放（中途随时单击暂停、悬停底部秒拖进度条）。不用死盯秒表，<strong>直接跟着画面红→绿→蓝开关变化开口就行</strong>，00:53 HDFS 视频结束后一次性交棒给 Pablo。</p>
+{render_demo_html(dc.DEMO_PART1_CUES, DEMO_PART1_MEANING_ZH, "#1D4ED8")}
 
 <div class="pb"></div>
-<h3 class="sec" style="color:#006D68;">Pablo 下半场主讲稿（Slides 7–11 · 02:18–04:54 · 附完整中文大意与术语速解）</h3>
-<p>保留完整英文原稿并附上每页中文梗概与术语速解，方便你听懂衔接、在第 11 页末尾自然接回第 12 页视频。</p>
+<h3 class="sec" style="color:#006D68;">Pablo 下半场主讲稿（Slides 8–12 · 03:17–05:53 · 附完整中文大意与术语速解）</h3>
+<p>保留完整英文原稿并附上每页中文梗概与术语速解，方便你听懂衔接；第 8 页紧承你第 7 页视频刚展示过的 Q4 千倍加速效果。</p>
 {render_slides_html(dc.MAIN_SLIDES[6:], False)}
 
-<h3 class="sec" style="color:#006D68;">Pablo 演示视频下半场解说（Slide 12 · 视频 01:13–02:27）</h3>
-<p>01:13 切到周榜绿色框时 Pablo 接手；01:43 红色模拟故障卡片弹出后讲解；02:22 九宫格收尾邀请老师提问。</p>
-{render_demo_html("Pablo")}
+<h3 class="sec" style="color:#006D68;">Pablo 独立演示视频 Part 2 解说（Slide 13 · 视频 00:00–01:17 · 九宫格收尾）</h3>
+<p>第 12 页讲完后 Pablo 自行翻到第 13 页单击播放 Part 2（全程零来回交棒）；00:32 红色模拟故障卡片弹出后讲解；01:11 九宫格收尾邀请老师提问。</p>
+{render_demo_html(dc.DEMO_PART2_CUES, DEMO_PART2_MEANING_ZH, "#006D68")}
 
 <div class="pb"></div>
 <h2 class="ch">第四章：老师高频追问 22 题深度预案（每题 100% 独立自洽、零回跳）</h2>

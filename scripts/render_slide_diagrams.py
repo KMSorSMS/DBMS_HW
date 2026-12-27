@@ -503,7 +503,7 @@ def build_s10_mini(lang):
         {"".join(rows)}
       </div>
       <div style="margin-top:10px;padding-top:8px;border-top:1px solid #EEF2F6;font-size:11px;color:#B45309;font-weight:700;">
-        {t(lang,'Async GTID trade-off · Video shows UI sim (28.1 ms)','异步 GTID 权衡 · 视频展示界面模拟（28.1 ms）')}
+        {t(lang,'Async GTID trade-off · Video shows UI sim (32.5 ms)','异步 GTID 权衡 · 视频展示界面模拟（32.5 ms）')}
       </div>
     </div>
     """

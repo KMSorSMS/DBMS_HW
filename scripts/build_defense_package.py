@@ -28,6 +28,8 @@ ASSETS_V3 = ROOT / "slides_assets" / "v3"
 ASSETS_V4 = ROOT / "slides_assets" / "v4"
 GIFS = ASSETS_V4 / "gifs"
 MOVIE = ROOT / "demo_walkthrough_en.mp4"
+MOVIE_PART1 = ROOT / "demo_walkthrough_en_part1_liam.mp4"
+MOVIE_PART2 = ROOT / "demo_walkthrough_en_part2_pablo.mp4"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # Signature palette (explicit RGB on every run — zero implicit theme defaults)
@@ -240,9 +242,57 @@ def add_minimal_header(slide, meta, lang):
     # Subtle slide number bottom-right only
     add_text(
         slide, 11.65, 7.02, 1.10, 0.28,
-        f"{meta['num']:02d} / 12",
+        f"{meta['num']:02d} / 13",
         size=10.5, color=(C_SLATE_LT if dark else C_SLATE), bold=True, align=PP_ALIGN.RIGHT, font_name="Helvetica Neue",
     )
+
+
+def add_cinema_video_slide(
+    prs, blank, slide_num: int, lang: str, font: str,
+    kicker: str, badge: str, title: str, footer_caption: str,
+    poster_path: Path, media_name: str, notes_lines: list[str],
+):
+    """Add a dark cinema video slide with 0.615\" unobstructed bottom margin for PowerPoint's hover scrub bar."""
+    s = prs.slides.add_slide(blank)
+    set_bg(s, C_DARK_BG)
+    add_rect(s, 0, 0, 13.333, 0.055, fill=C_CYAN)
+
+    # Compact cinema header (y=0.14..0.82 — zero collision with y=0.90 video bezel!)
+    add_text(s, 0.58, 0.15, 9.6, 0.22, kicker, size=9.8, color=C_CYAN, bold=True, font_name=font)
+    add_text(s, 0.58, 0.38, 9.9, 0.44, title, size=21 if lang == "EN" else 20, color=C_WHITE, bold=True, font_name=font)
+
+    sh = add_rect(
+        s, 10.65, 0.28, 2.10, 0.30,
+        fill=RGBColor(0x13, 0x2B, 0x4C), border=C_DARK_BDR, border_pt=1.0, rounded=True, radius=0.45,
+    )
+    tf = sh.text_frame
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = Inches(0.01)
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    r = p.add_run()
+    r.text = badge
+    r.font.size = Pt(9.8)
+    r.font.bold = True
+    r.font.color.rgb = C_CYAN
+    r.font.name = font
+
+    # Subtle cinema bezel drawn BEFORE the video picture (never covers the video!)
+    add_rect(s, 1.34, 0.90, 10.653, 6.045, fill=C_DARK_CARD, border=C_DARK_BDR, border_pt=1.25, rounded=True, radius=0.025)
+
+    # Exact 16:9 video viewport centered at x=1.40, y=0.96, w=10.533, h=5.925 (leaves 0.615" clean bottom margin!)
+    pic = s.shapes.add_picture(str(poster_path), Inches(1.40), Inches(0.96), width=Inches(10.533), height=Inches(5.925))
+    pic.name = media_name
+
+    # Clean bottom caption & slide counter (y=7.02)
+    add_text(s, 1.40, 7.03, 9.8, 0.26, footer_caption, size=10.2, color=C_SLATE_DK, bold=False, font_name=font)
+    add_text(
+        s, 11.65, 7.02, 1.10, 0.28,
+        f"{slide_num:02d} / 13",
+        size=10.5, color=C_SLATE_LT, bold=True, align=PP_ALIGN.RIGHT, font_name="Helvetica Neue",
+    )
+    set_notes(s, notes_lines)
+    return s
 
 
 def set_notes(slide, lines):
@@ -255,8 +305,9 @@ def set_notes(slide, lines):
         r.font.size = Pt(11)
 
 
-def embed_native_video_in_pptx(pptx_path: Path, mp4_path: Path):
-    """Upgrade Slide 12's poster image to a native PowerPoint offline embedded video (ppaction://media + cMediaNode)."""
+def embed_native_videos_in_pptx(pptx_path: Path, video_specs: list[tuple[int, Path, str]]):
+    """Upgrade multiple slides' poster pictures to interactive PowerPoint offline embedded videos
+    (click-to-togglePause + showWhenStopped='1' + unobstructed hover scrub bar)."""
     tmp_out = pptx_path.with_suffix(".tmp.pptx")
     P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
     A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -275,60 +326,86 @@ def embed_native_video_in_pptx(pptx_path: Path, mp4_path: Path):
         ET.register_namespace("", CT_NS)
         if not any(el.get("Extension") == "mp4" for el in ct_xml.findall(f"{{{CT_NS}}}Default")):
             ct_xml.insert(0, ET.Element(f"{{{CT_NS}}}Default", {"Extension": "mp4", "ContentType": "video/mp4"}))
-        new_ct = ET.tostring(ct_xml, encoding="utf-8", xml_declaration=True)
+        new_files: dict[str, bytes] = {
+            "[Content_Types].xml": ET.tostring(ct_xml, encoding="utf-8", xml_declaration=True),
+        }
 
-        rels_xml = ET.fromstring(zin.read("ppt/slides/_rels/slide12.xml.rels"))
-        ET.register_namespace("", REL_NS)
-        existing_ids = {r.get("Id") for r in rels_xml}
-        rid_med = "rIdMedia1" if "rIdMedia1" not in existing_ids else "rIdMedia99"
-        rid_vid = "rIdVideo1" if "rIdVideo1" not in existing_ids else "rIdVideo99"
-        ET.SubElement(rels_xml, f"{{{REL_NS}}}Relationship", {
-            "Id": rid_med, "Type": "http://schemas.microsoft.com/office/2007/relationships/media",
-            "Target": "../media/demo_walkthrough_en.mp4",
-        })
-        ET.SubElement(rels_xml, f"{{{REL_NS}}}Relationship", {
-            "Id": rid_vid, "Type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video",
-            "Target": "../media/demo_walkthrough_en.mp4",
-        })
-        new_rels = ET.tostring(rels_xml, encoding="utf-8", xml_declaration=True)
+        for idx, (slide_num, mp4_path, descr) in enumerate(video_specs, 1):
+            media_name = mp4_path.name
+            rels_key = f"ppt/slides/_rels/slide{slide_num}.xml.rels"
+            sld_key = f"ppt/slides/slide{slide_num}.xml"
 
-        sld_xml = ET.fromstring(zin.read("ppt/slides/slide12.xml"))
-        pic = sld_xml.find(f".//{{{P_NS}}}pic")
-        nvPicPr = pic.find(f"{{{P_NS}}}nvPicPr")
-        cNvPr = nvPicPr.find(f"{{{P_NS}}}cNvPr")
-        spid = cNvPr.get("id")
-        cNvPr.set("name", "demo_walkthrough_en.mp4")
-        cNvPr.set("descr", "Click to play the 146.75-second live two-host demonstration")
-        ET.SubElement(cNvPr, f"{{{A_NS}}}hlinkClick", {"action": "ppaction://media"})
-        nvPr = nvPicPr.find(f"{{{P_NS}}}nvPr")
-        ET.SubElement(nvPr, f"{{{A_NS}}}videoFile", {f"{{{R_NS}}}link": rid_vid})
-        extLst = ET.SubElement(nvPr, f"{{{P_NS}}}extLst")
-        ext = ET.SubElement(extLst, f"{{{P_NS}}}ext", {"uri": "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}"})
-        ET.SubElement(ext, f"{{{P14_NS}}}media", {f"{{{R_NS}}}embed": rid_med})
+            rels_xml = ET.fromstring(zin.read(rels_key))
+            ET.register_namespace("", REL_NS)
+            existing_ids = {r.get("Id") for r in rels_xml}
+            rid_med = f"rIdMedia{idx}" if f"rIdMedia{idx}" not in existing_ids else f"rIdMedia9{idx}"
+            rid_vid = f"rIdVideo{idx}" if f"rIdVideo{idx}" not in existing_ids else f"rIdVideo9{idx}"
+            ET.SubElement(rels_xml, f"{{{REL_NS}}}Relationship", {
+                "Id": rid_med, "Type": "http://schemas.microsoft.com/office/2007/relationships/media",
+                "Target": f"../media/{media_name}",
+            })
+            ET.SubElement(rels_xml, f"{{{REL_NS}}}Relationship", {
+                "Id": rid_vid, "Type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video",
+                "Target": f"../media/{media_name}",
+            })
+            new_files[rels_key] = ET.tostring(rels_xml, encoding="utf-8", xml_declaration=True)
 
-        timing_str = (
-            f'<p:timing xmlns:p="{P_NS}"><p:tnLst><p:par>'
-            f'<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">'
-            f'<p:childTnLst><p:video><p:cMediaNode vol="80000">'
-            f'<p:cTn id="2" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>'
-            f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>'
-            f'</p:cMediaNode></p:video></p:childTnLst></p:cTn>'
-            f'</p:par></p:tnLst></p:timing>'
-        )
-        sld_xml.append(ET.fromstring(timing_str))
-        new_sld = ET.tostring(sld_xml, encoding="utf-8", xml_declaration=True)
+            sld_xml = ET.fromstring(zin.read(sld_key))
+            pic = None
+            for cand in sld_xml.findall(f".//{{{P_NS}}}pic"):
+                cnv = cand.find(f"{{{P_NS}}}nvPicPr/{{{P_NS}}}cNvPr")
+                if cnv is not None and cnv.get("name") == media_name:
+                    pic = cand
+                    break
+            if pic is None:
+                raise RuntimeError(f"Could not find video poster picture named {media_name!r} on slide {slide_num}")
+
+            nvPicPr = pic.find(f"{{{P_NS}}}nvPicPr")
+            cNvPr = nvPicPr.find(f"{{{P_NS}}}cNvPr")
+            spid = cNvPr.get("id")
+            cNvPr.set("descr", descr)
+            ET.SubElement(cNvPr, f"{{{A_NS}}}hlinkClick", {"action": "ppaction://media"})
+            nvPr = nvPicPr.find(f"{{{P_NS}}}nvPr")
+            ET.SubElement(nvPr, f"{{{A_NS}}}videoFile", {f"{{{R_NS}}}link": rid_vid})
+            extLst = ET.SubElement(nvPr, f"{{{P_NS}}}extLst")
+            ext = ET.SubElement(extLst, f"{{{P_NS}}}ext", {"uri": "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}"})
+            ET.SubElement(ext, f"{{{P14_NS}}}media", {f"{{{R_NS}}}embed": rid_med})
+
+            # Strict ECMA-376 interactive click togglePause + showWhenStopped='1'
+            timing_str = (
+                f'<p:timing xmlns:p="{P_NS}"><p:tnLst><p:par>'
+                f'<p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
+                f'<p:seq concurrent="1" nextAc="seek">'
+                f'<p:cTn id="2" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq">'
+                f'<p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cond></p:stCondLst>'
+                f'<p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync>'
+                f'<p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+                f'<p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>'
+                f'<p:childTnLst><p:par><p:cTn id="5" presetID="1" presetClass="mediacall" presetSubtype="0" fill="hold" nodeType="clickEffect">'
+                f'<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                f'<p:cmd type="call" cmd="togglePause"><p:cBhvr><p:cTn id="6" dur="1" fill="hold"/>'
+                f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:cmd>'
+                f'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst>'
+                f'</p:cTn>'
+                f'<p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cond></p:nextCondLst>'
+                f'</p:seq>'
+                f'<p:video><p:cMediaNode vol="80000" showWhenStopped="1">'
+                f'<p:cTn id="7" fill="hold" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>'
+                f'<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>'
+                f'</p:cMediaNode></p:video>'
+                f'</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>'
+            )
+            sld_xml.append(ET.fromstring(timing_str))
+            new_files[sld_key] = ET.tostring(sld_xml, encoding="utf-8", xml_declaration=True)
 
         with ZipFile(tmp_out, "w", compression=ZIP_DEFLATED) as zout:
             for item in zin.infolist():
-                if item.filename == "[Content_Types].xml":
-                    zout.writestr(item, new_ct)
-                elif item.filename == "ppt/slides/_rels/slide12.xml.rels":
-                    zout.writestr(item, new_rels)
-                elif item.filename == "ppt/slides/slide12.xml":
-                    zout.writestr(item, new_sld)
+                if item.filename in new_files:
+                    zout.writestr(item, new_files[item.filename])
                 else:
                     zout.writestr(item, zin.read(item.filename))
-            zout.write(mp4_path, "ppt/media/demo_walkthrough_en.mp4", compress_type=ZIP_STORED)
+            for _, mp4_path, _ in video_specs:
+                zout.write(mp4_path, f"ppt/media/{mp4_path.name}", compress_type=ZIP_STORED)
 
     tmp_out.replace(pptx_path)
 
@@ -418,134 +495,166 @@ def build_deck(lang: str):
         )
     set_notes(s6, [f"Notes — {m6['speaker']} ({m6['time']})", m6["spoken"], "", f"Sources: {m6['sources']}"])
 
-    # ---------------- SLIDE 7: LIVE SQL OPTIMIZER GIF + 1,030.7× HERO ----------------
-    s7 = prs.slides.add_slide(blank)
-    m7 = dc.MAIN_SLIDES[6]
-    add_minimal_header(s7, m7, lang)
-    add_live_gif_frame(s7, GIFS / "gif_s07_sql_opt.gif", tr(lang, "SQL Workbench · Pruning → Local 3-Way → Redis HIT", "SQL 工作台 · 裁剪 → 本地三表 → Redis 命中"), dark=False, font_name=font)
+    # ---------------- SLIDE 7: LIVE DEMO PART 1 (LIAM · 00:59 INTERACTIVE VIDEO) ----------------
+    s7_notes = [
+        "Notes — Liam (02:18–03:17 · Live Demo Part 1)",
+        "Click the video to play/pause (00:59 silent, 1s keyframes); hover the bottom edge of the player to scrub freely. Single handoff to Pablo when Part 1 finishes.",
+        "",
+    ]
+    for cue in dc.DEMO_PART1_CUES:
+        s7_notes.append(f"{cue['ts']} (Liam)  {cue['spoken']}")
+    s7_notes.extend([
+        "",
+        "Sources: demo_walkthrough_en_part1_liam.mp4 (59.2 s silent, 1s GOP for instant scrubbing); report/verified_revision_results.json.",
+    ])
+    add_cinema_video_slide(
+        prs, blank, 7, lang, font,
+        kicker=tr(lang, "LIVE DEMO · PART 1 / 2  (00:59 SILENT)", "实机演示视频 · 上半场 PART 1 / 2（00:59 无声）"),
+        badge=tr(lang, "DEMO PART 1", "演示前半场"),
+        title=tr(lang, "Monitor · Same-Query Q4 Showdown · Be-Read & HDFS Video", "实时监控 · 同查询 Q4 三步阶梯对比 · Be-Read 与 HDFS 视频"),
+        footer_caption=tr(
+            lang,
+            "Click video to Play / Pause  ·  Hover bottom of player for real-time scrub bar  ·  Single handoff to Pablo after Part 1",
+            "单击视频播放 / 暂停  ·  鼠标悬停播放器底部可实时拖动进度条  ·  播完一次性交棒给 Pablo",
+        ),
+        poster_path=ASSETS_V4 / "video_poster_part1.png",
+        media_name=MOVIE_PART1.name,
+        notes_lines=s7_notes,
+    )
+
+    # ---------------- SLIDE 8: LIVE SQL OPTIMIZER GIF + 1,030.7× HERO ----------------
+    s8 = prs.slides.add_slide(blank)
+    m8 = dc.MAIN_SLIDES[6]
+    add_minimal_header(s8, m8, lang)
+    add_live_gif_frame(s8, GIFS / "gif_s07_sql_opt.gif", tr(lang, "Same-Query Q4 · Hybrid 6.8s → Local 3-Way 6.2ms → Redis 2.65ms", "同查询 Q4 对比 · 混合 6.8s → 本地三表 6.2ms → Redis 2.65ms"), dark=False, font_name=font)
     # Hero 1,030.7× (contains exact 1,030.7×, 7,404.08, 7.18 for check_defense.py!)
     add_kpi(
-        s7, 8.84, 1.44, 3.91, 1.46,
+        s8, 8.84, 1.44, 3.91, 1.46,
         "1,030.7×",
         tr(lang, "Paired Q4 Speedup", "Q4 本地三表加速比"),
         "7,404.08 → 7.18 ms  (Redis OFF)",
         C_EMERALD_BG, C_EMERALD_BDR, C_EMERALD, hero_sz=34, font_name=font,
     )
     # Mini visual log latency bar + optimizer tags
-    s7.shapes.add_picture(str(diag_dir / "diag_s07_mini.png"), Inches(8.84), Inches(3.04), width=Inches(3.91), height=Inches(1.98))
+    s8.shapes.add_picture(str(diag_dir / "diag_s07_mini.png"), Inches(8.84), Inches(3.04), width=Inches(3.91), height=Inches(1.98))
     # Redis 721.9 QPS chip
     add_kpi(
-        s7, 8.84, 5.16, 3.91, 1.20,
+        s8, 8.84, 5.16, 3.91, 1.20,
         "721.9 QPS",
         tr(lang, "Redis 7 O(1) Cache Peak", "Redis 7 O(1) 缓存峰值"),
         "+50% QPS · 0.19–0.36 ms Top-5",
         C_BLUE_BG, C_BLUE_BDR, C_BLUE, hero_sz=24, font_name=font,
     )
-    set_notes(s7, [f"Notes — {m7['speaker']} ({m7['time']})", m7["spoken"], "", f"Sources: {m7['sources']}"])
-
-    # ---------------- SLIDE 8: LIVE XA 2PC GIF + 3-STEP FLOW ----------------
-    s8 = prs.slides.add_slide(blank)
-    m8 = dc.MAIN_SLIDES[7]
-    add_minimal_header(s8, m8, lang)
-    add_live_gif_frame(s8, GIFS / "gif_s08_xa_dml.gif", tr(lang, "Live XA 2PC · Dual-Site Science CRUD (DBMS1 + DBMS2)", "实机 XA 2PC · 科学文章双站点原子增改删"), dark=False, font_name=font)
-    # Minimal 3-step XA diagram
-    s8.shapes.add_picture(str(diag_dir / "diag_s08_mini.png"), Inches(8.84), Inches(1.44), width=Inches(3.91), height=Inches(2.38))
-    # 2 side-by-side + 1 wide strict-durability KPI chips
-    add_kpi(s8, 8.84, 3.96, 1.88, 1.12, "44.4 ms", tr(lang, "Read+Be-Read", "阅读+双统计"), "XA 2PC", C_EMERALD_BG, C_EMERALD_BDR, C_EMERALD, hero_sz=20, label_sz=11, sub_sz=9.5, font_name=font)
-    add_kpi(s8, 10.87, 3.96, 1.88, 1.12, "47.6 ms", tr(lang, "Science DML", "科学双站写"), "17.3 ms 1-site", C_TEAL_BG, C_TEAL_BDR, C_TEAL, hero_sz=20, label_sz=11, sub_sz=9.5, font_name=font)
-    add_kpi(s8, 8.84, 5.22, 3.91, 1.14, "2.34 s", tr(lang, "Full XA Be-Read Rebuild", "百万行 Be-Read 全量 XA 重建"), "Exact 4,500 / 10,000 parity", C_AMBER_BG, C_AMBER_BDR, C_AMBER, hero_sz=24, font_name=font)
     set_notes(s8, [f"Notes — {m8['speaker']} ({m8['time']})", m8["spoken"], "", f"Sources: {m8['sources']}"])
 
-    # ---------------- SLIDE 9: LIVE HDFS TOP-5 VIDEO GIF + 30,496 AUDIT (DARK) ----------------
+    # ---------------- SLIDE 9: LIVE XA 2PC GIF + 3-STEP FLOW ----------------
     s9 = prs.slides.add_slide(blank)
-    m9 = dc.MAIN_SLIDES[8]
+    m9 = dc.MAIN_SLIDES[7]
     add_minimal_header(s9, m9, lang)
-    add_live_gif_frame(s9, GIFS / "gif_s09_hdfs_vid.gif", tr(lang, "Top-5 Popular · Strict HDFS Images & Live Video", "热门前五 · 严格 HDFS 图文与实时视频播放"), dark=True, font_name=font)
-    # Hero 30,496 (required by check_defense.py!)
+    add_live_gif_frame(s9, GIFS / "gif_s08_xa_dml.gif", tr(lang, "Live XA 2PC · Dual-Site Science CRUD (DBMS1 + DBMS2)", "实机 XA 2PC · 科学文章双站点原子增改删"), dark=False, font_name=font)
+    s9.shapes.add_picture(str(diag_dir / "diag_s08_mini.png"), Inches(8.84), Inches(1.44), width=Inches(3.91), height=Inches(2.38))
+    add_kpi(s9, 8.84, 3.96, 1.88, 1.12, "44.4 ms", tr(lang, "Read+Be-Read", "阅读+双统计"), "XA 2PC", C_EMERALD_BG, C_EMERALD_BDR, C_EMERALD, hero_sz=20, label_sz=11, sub_sz=9.5, font_name=font)
+    add_kpi(s9, 10.87, 3.96, 1.88, 1.12, "47.6 ms", tr(lang, "Science DML", "科学双站写"), "17.3 ms 1-site", C_TEAL_BG, C_TEAL_BDR, C_TEAL, hero_sz=20, label_sz=11, sub_sz=9.5, font_name=font)
+    add_kpi(s9, 8.84, 5.22, 3.91, 1.14, "2.34 s", tr(lang, "Full XA Be-Read Rebuild", "百万行 Be-Read 全量 XA 重建"), "Exact 4,500 / 10,000 parity", C_AMBER_BG, C_AMBER_BDR, C_AMBER, hero_sz=24, font_name=font)
+    set_notes(s9, [f"Notes — {m9['speaker']} ({m9['time']})", m9["spoken"], "", f"Sources: {m9['sources']}"])
+
+    # ---------------- SLIDE 10: LIVE HDFS TOP-5 VIDEO GIF + 30,496 AUDIT (DARK) ----------------
+    s10 = prs.slides.add_slide(blank)
+    m10 = dc.MAIN_SLIDES[8]
+    add_minimal_header(s10, m10, lang)
+    add_live_gif_frame(s10, GIFS / "gif_s09_hdfs_vid.gif", tr(lang, "Top-5 Popular · Strict HDFS Images & Live Video", "热门前五 · 严格 HDFS 图文与实时视频播放"), dark=True, font_name=font)
     add_kpi(
-        s9, 8.84, 1.44, 3.91, 1.44,
+        s10, 8.84, 1.44, 3.91, 1.44,
         "30,496 / 30,496",
         tr(lang, "100% SHA-256 HDFS Audit", "全量 HDFS 媒体 SHA-256 通过"),
         "DDB_ALLOW_LOCAL_MEDIA=0",
         C_DARK_CARD, C_DARK_BDR, C_CYAN, label_col=C_WHITE, sub_col=C_AMBER_LT, hero_sz=26, font_name=font,
     )
-    # Stacked corpus & RF=2 visual
-    s9.shapes.add_picture(str(diag_dir / "diag_s09_mini.png"), Inches(8.84), Inches(3.02), width=Inches(3.91), height=Inches(2.04))
-    # Top-5 latency chip
+    s10.shapes.add_picture(str(diag_dir / "diag_s09_mini.png"), Inches(8.84), Inches(3.02), width=Inches(3.91), height=Inches(2.04))
     add_kpi(
-        s9, 8.84, 5.20, 3.91, 1.16,
+        s10, 8.84, 5.20, 3.91, 1.16,
         "16.6–32.1 ms",
         tr(lang, "Query + Previews (→ 0.2 ms Cached)", "查询与正文预览（→ 缓存 0.2 ms）"),
         tr(lang, "Daily→DBMS1 · Video streamed separately", "日→DBMS1 · 图片/视频单独流式传输"),
         C_DARK_CARD, C_DARK_BDR, C_SKY, label_col=C_WHITE, sub_col=C_SLATE_DK, hero_sz=23, font_name=font,
     )
-    set_notes(s9, [f"Notes — {m9['speaker']} ({m9['time']})", m9["spoken"], "", f"Sources: {m9['sources']}"])
+    set_notes(s10, [f"Notes — {m10['speaker']} ({m10['time']})", m10["spoken"], "", f"Sources: {m10['sources']}"])
 
-    # ---------------- SLIDE 10: LIVE FAILOVER GIF + 2.21 s TIMELINE ----------------
-    s10 = prs.slides.add_slide(blank)
-    m10 = dc.MAIN_SLIDES[9]
-    add_minimal_header(s10, m10, lang)
-    add_live_gif_frame(s10, GIFS / "gif_s10_failover.gif", tr(lang, "Standby Promotion → Monitor Cutover → Live Write", "热备升主 → 监控切换 → 备库实时写入验证"), dark=False, font_name=font)
-    # Hero 2.21 s + 24.83 ms (required by check_defense.py!)
+    # ---------------- SLIDE 11: LIVE FAILOVER GIF + 2.21 s TIMELINE ----------------
+    s11 = prs.slides.add_slide(blank)
+    m11 = dc.MAIN_SLIDES[9]
+    add_minimal_header(s11, m11, lang)
+    add_live_gif_frame(s11, GIFS / "gif_s10_failover.gif", tr(lang, "Standby Promotion → Monitor Cutover → Live Write", "热备升主 → 监控切换 → 备库实时写入验证"), dark=False, font_name=font)
     add_kpi(
-        s10, 8.84, 1.44, 3.91, 1.44,
+        s11, 8.84, 1.44, 3.91, 1.44,
         "2.21 s",
         tr(lang, "Real Outage Recovery", "真实容器宕机端到端恢复"),
         "docker stop · 24.83 ms promotion",
         C_CORAL_BG, C_CORAL_BDR, C_CORAL, hero_sz=34, font_name=font,
     )
-    # Clean vertical 5-dot timeline
-    s10.shapes.add_picture(str(diag_dir / "diag_s10_mini.png"), Inches(8.84), Inches(3.04), width=Inches(3.91), height=Inches(2.38))
-    # Compact failback pill
+    s11.shapes.add_picture(str(diag_dir / "diag_s10_mini.png"), Inches(8.84), Inches(3.04), width=Inches(3.91), height=Inches(2.38))
     add_kpi(
-        s10, 8.84, 5.56, 3.91, 0.80,
+        s11, 8.84, 5.56, 3.91, 0.80,
         "1.19 s",
         tr(lang, "GTID_SUBSET Fenced Failback", "GTID_SUBSET 安全回切"),
         "",
         C_BLUE_BG, C_BLUE_BDR, C_BLUE, hero_sz=21, label_sz=11.5, font_name=font,
     )
-    set_notes(s10, [f"Notes — {m10['speaker']} ({m10['time']})", m10["spoken"], "", f"Sources: {m10['sources']}"])
+    set_notes(s11, [f"Notes — {m11['speaker']} ({m11['time']})", m11["spoken"], "", f"Sources: {m11['sources']}"])
 
-    # ---------------- SLIDE 11: LIVE +DBMS3/-DBMS3 GIF + CROSS-DC VISUAL ----------------
-    s11 = prs.slides.add_slide(blank)
-    m11 = dc.MAIN_SLIDES[10]
-    add_minimal_header(s11, m11, lang)
-    add_live_gif_frame(s11, GIFS / "gif_s11_scaling.gif", tr(lang, "Elastic +DBMS3 → 3-Node COUNT=10,000 → -DBMS3 Drain", "弹性扩容 +DBMS3 → 三节点计数 10,000 → 优雅下线"), dark=False, font_name=font)
-    # Top Hero: 11,022 rows + 900.8 / 1,007.9 ms (required by check_defense.py!)
-    add_kpi(s11, 8.84, 1.44, 1.88, 1.42, "900.8 ms", "+DBMS3", "11,022 rows", C_VIOLET_BG, C_VIOLET_BDR, C_VIOLET, hero_sz=21, label_sz=12.5, sub_sz=10.5, font_name=font)
-    add_kpi(s11, 10.87, 1.44, 1.88, 1.42, "1,007.9 ms", "-DBMS3", tr(lang, "Zero-loss drain", "零丢失回迁"), C_TEAL_BG, C_TEAL_BDR, C_TEAL, hero_sz=20, label_sz=12.5, sub_sz=10.5, font_name=font)
-    # Dual migration visual (+DBMS3/-DBMS3 + True Cross-DC qjh000 -> qjh002 49.0 ms)
-    s11.shapes.add_picture(str(diag_dir / "diag_s11_mini.png"), Inches(8.84), Inches(3.04), width=Inches(3.91), height=Inches(2.12))
-    # Clean bottom verification pill
+    # ---------------- SLIDE 12: LIVE +DBMS3/-DBMS3 GIF + CROSS-DC VISUAL ----------------
+    s12 = prs.slides.add_slide(blank)
+    m12 = dc.MAIN_SLIDES[10]
+    add_minimal_header(s12, m12, lang)
+    add_live_gif_frame(s12, GIFS / "gif_s11_scaling.gif", tr(lang, "Elastic +DBMS3 → 3-Node COUNT=10,000 → -DBMS3 Drain", "弹性扩容 +DBMS3 → 三节点计数 10,000 → 优雅下线"), dark=False, font_name=font)
+    add_kpi(s12, 8.84, 1.44, 1.88, 1.42, "900.8 ms", "+DBMS3", "11,022 rows", C_VIOLET_BG, C_VIOLET_BDR, C_VIOLET, hero_sz=21, label_sz=12.5, sub_sz=10.5, font_name=font)
+    add_kpi(s12, 10.87, 1.44, 1.88, 1.42, "1,007.9 ms", "-DBMS3", tr(lang, "Zero-loss drain", "零丢失回迁"), C_TEAL_BG, C_TEAL_BDR, C_TEAL, hero_sz=20, label_sz=12.5, sub_sz=10.5, font_name=font)
+    s12.shapes.add_picture(str(diag_dir / "diag_s11_mini.png"), Inches(8.84), Inches(3.04), width=Inches(3.91), height=Inches(2.12))
     add_kpi(
-        s11, 8.84, 5.32, 3.91, 1.04,
+        s12, 8.84, 5.32, 3.91, 1.04,
         "10,000",
         tr(lang, "Post-Restart Article Count", "协调器重启后精确文章计数"),
         tr(lang, "Durable SQLite catalog + OperationGate", "SQLite 持久化目录 + OperationGate"),
         C_EMERALD_BG, C_EMERALD_BDR, C_EMERALD, hero_sz=24, font_name=font,
     )
-    set_notes(s11, [f"Notes — {m11['speaker']} ({m11['time']})", m11["spoken"], "", f"Sources: {m11['sources']}"])
+    set_notes(s12, [f"Notes — {m12['speaker']} ({m12['time']})", m12["spoken"], "", f"Sources: {m12['sources']}"])
 
-    # ---------------- SLIDE 12: EMBEDDED FULL-SCREEN DEMO VIDEO ----------------
-    s12 = prs.slides.add_slide(blank)
-    set_bg(s12, C_DARK_BG)
-    s12.shapes.add_picture(str(ASSETS_V3 / "video_poster.png"), Inches(0), Inches(0), width=Inches(13.333), height=Inches(7.5))
-    s12_notes = [
-        "Notes: Liam & Pablo (01:13 handoff)",
-        "Click the video to start offline playback (02:27 silent). Keep this slide open for Q&A.",
+    # ---------------- SLIDE 13: LIVE DEMO PART 2 (PABLO · 01:17 INTERACTIVE VIDEO) ----------------
+    s13_notes = [
+        "Notes — Pablo (05:53–07:10 · Live Demo Part 2)",
+        "Click the video to play/pause (01:17 silent, 1s keyframes); hover the bottom edge of the player to scrub freely. Keep the closing 9-card scorecard open for Q&A.",
         "",
     ]
-    for cue in dc.DEMO_CUES:
-        s12_notes.append(f"{cue['ts']} ({cue['speaker']})  {cue['spoken']}")
-    s12_notes.extend([
+    for cue in dc.DEMO_PART2_CUES:
+        s13_notes.append(f"{cue['ts']} (Pablo)  {cue['spoken']}")
+    s13_notes.extend([
         "",
-        "Sources: demo_walkthrough_en.mp4 (146.75 s silent, identical to standalone file); report/verified_revision_results.json.",
+        "Sources: demo_walkthrough_en_part2_pablo.mp4 (77.1 s silent, 1s GOP for instant scrubbing); report/verified_revision_results.json.",
     ])
-    set_notes(s12, s12_notes)
+    add_cinema_video_slide(
+        prs, blank, 13, lang, font,
+        kicker=tr(lang, "LIVE DEMO · PART 2 / 2  (01:17 SILENT)", "实机演示视频 · 下半场 PART 2 / 2（01:17 无声）"),
+        badge=tr(lang, "DEMO PART 2", "演示后半场"),
+        title=tr(lang, "Weekly/Monthly · XA CRUD & Cross-DC · Failover & +DBMS3", "周/月榜 · XA 双副本与跨机迁区 · 故障切换与 +DBMS3 扩缩容"),
+        footer_caption=tr(
+            lang,
+            "Click video to Play / Pause  ·  Hover bottom of player for real-time scrub bar  ·  Ends on 9-card Scorecard for Q&A",
+            "单击视频播放 / 暂停  ·  鼠标悬停播放器底部可实时拖动进度条  ·  播完停在九宫格总结页进入提问",
+        ),
+        poster_path=ASSETS_V4 / "video_poster_part2.png",
+        media_name=MOVIE_PART2.name,
+        notes_lines=s13_notes,
+    )
 
     out_pptx = ROOT / f"DDB_Defense_{lang}.pptx"
     prs.save(str(out_pptx))
-    embed_native_video_in_pptx(out_pptx, MOVIE)
+    embed_native_videos_in_pptx(
+        out_pptx,
+        [
+            (7, MOVIE_PART1, "Click to play/pause Part 1 (00:59 live demo); hover bottom to scrub"),
+            (13, MOVIE_PART2, "Click to play/pause Part 2 (01:17 live demo); hover bottom to scrub"),
+        ],
+    )
     print(f"Built {out_pptx.name} ({out_pptx.stat().st_size / 1e6:.2f} MB)")
 
 
@@ -567,37 +676,20 @@ def write_guides_and_pdfs():
             lines.append("")
             lines.append(dc.META["budget_en"])
             lines.append("")
-            lines.append("Slides 6–11 embed auto-looping live demo GIFs directly beside each mechanism diagram. Slide 12 holds the full 02:27 silent recording (click in PowerPoint Slide Show; backup: [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)).")
+            lines.append("Slides 6 and 8–12 embed auto-looping live demo GIFs directly beside each mechanism diagram. Slide 7 ([Part 1, 00:59](demo_walkthrough_en_part1_liam.mp4)) and Slide 13 ([Part 2, 01:17](demo_walkthrough_en_part2_pablo.mp4)) hold interactive offline videos (click to play/pause, hover bottom to scrub; full backup: [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)).")
             lines.append("")
             lines.append("| Segment | Speaker | Clock | Duration |")
             lines.append("|---|---|---|---|")
             lines.append("| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–02:18 | 2m 18s |")
-            lines.append("| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 02:18–04:54 | 2m 36s |")
-            lines.append("| Slide 12 Full Demo Part 1 (Monitor, SQL, Be-Read, Daily Top-5 + Video) | Ziwei Yuan (Liam) | Video 00:00–01:13 | 1m 13s |")
-            lines.append("| Slide 12 Full Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3) | Pablo Biedma | Video 01:13–02:27 | 1m 14s |")
-            lines.append("| **Total (including ~15 s slide/video transition buffer)** | **~50/50 Split** | **~07:36** | **≤ 8:00 (+2m Q&A)** |")
-            lines.append("")
-        else:
-            lines.append(f"# {dc.META['title_zh']} — 9 分钟联合答辩指南")
-            lines.append("")
-            lines.append("Ziwei Yuan (Liam) 2026310771  /  Pablo Biedma 2026380020  /  2026 年 12 月 29 日")
-            lines.append("")
-            lines.append(dc.META["budget_zh"])
-            lines.append("")
-            lines.append("第 6–11 页已直接内嵌自动循环播放的实机演示 GIF 动画，配合极简机制图与核心指标讲解；第 12 页保留完整 02:27 无声英文演示视频（放映模式下点击离线播放，备用文件：[demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)）。")
-            lines.append("")
-            lines.append("| 阶段 | 主讲人 | 时间窗口 | 时长 |")
-            lines.append("|---|---|---|---|")
-            lines.append("| 第 1–6 页（场景、双机架构、五表分片、批量导入、实时监控动图） | Ziwei Yuan (Liam) | 00:00–03:00 | 3 分 00 秒 |")
-            lines.append("| 第 7–11 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含实机动图） | Pablo Biedma | 03:00–06:05 | 3 分 05 秒 |")
-            lines.append("| 第 12 页完整视频上半场（监控、SQL 裁剪与连接、Be-Read、日榜与视频） | Ziwei Yuan (Liam) | 视频 00:00–01:13 | 1 分 13 秒 |")
-            lines.append("| 第 12 页完整视频下半场（周/月榜、XA 写与迁区、主备切换、DBMS3 扩缩容） | Pablo Biedma | 视频 01:13–02:27 | 1 分 14 秒 |")
-            lines.append("| **合计（含约 15 秒切页与启动视频缓冲）** | **50/50 均分** | **约 08:45** | **严格 ≤ 9:00** |")
+            lines.append("| Slide 7 · Live Demo Part 1 (Monitor, Q4 3-Step Showdown, Be-Read, HDFS Video) | Ziwei Yuan (Liam) | 02:18–03:17 | 0m 59s |")
+            lines.append("| Slides 8–12 (Q4 Why, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 03:17–05:53 | 2m 36s |")
+            lines.append("| Slide 13 · Live Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3, Scorecard) | Pablo Biedma | 05:53–07:10 | 1m 17s |")
+            lines.append("| **Total (Single Handoff after Slide 7 + ~15 s transition buffer)** | **~50/50 Split** | **~07:25** | **≤ 8:00 (+2m Q&A)** |")
             lines.append("")
 
         lines.append(tr(lang, "## Liam   /   Main Talk (Slides 1–6 · 00:00–02:18)", "## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–02:18）"))
         lines.append("")
-        lines.append(tr(lang, "Begin on Slide 1. At the end of Slide 6, hand over smoothly to Pablo and advance to Slide 7.", "从第 1 页开始；第 6 页讲完自然交棒给 Pablo 并翻到第 7 页。"))
+        lines.append(tr(lang, "Begin on Slide 1. After Slide 6, advance directly to Slide 7 and play your Part 1 video (single handoff to Pablo happens at the end of Slide 7!).", "从第 1 页开始；第 6 页讲完直接翻到第 7 页播放你的 Part 1 视频（播完再一次性交棒给 Pablo！）。"))
         lines.append("")
         for s in dc.MAIN_SLIDES[:6]:
             lines.append(f"### {s['time']}   {s['num']}. {s['title_en']}")
@@ -607,18 +699,18 @@ def write_guides_and_pdfs():
             lines.append(s["spoken"])
             lines.append("")
 
-        lines.append(tr(lang, "## Liam   /   Demo Narration (Slide 12 · Video 00:00–01:13)", "## Liam   /   演示视频上半场解说（Slide 12 · 视频 00:00–01:13）"))
+        lines.append(tr(lang, "## Liam   /   Live Demo Part 1 (Slide 7 · Video 00:00–00:59)", "## Liam   /   演示视频上半场（Slide 7 · 视频 00:00–00:59）"))
         lines.append("")
-        lines.append(tr(lang, "Start the video clock at playback. Follow the exact on-screen triggers below and hand over to Pablo cleanly by 01:11–01:13.", "点击第 12 页视频开始计时，按画面触发点从容解说，01:11 前讲完并交棒给 Pablo。"))
+        lines.append(tr(lang, "Click the video on Slide 7 to play/pause (hover bottom edge to scrub freely). Hand over to Pablo once the HDFS video finishes at 00:59.", "点击第 7 页视频开始播放（单击暂停/续播，悬停底部自由拖动进度条），00:59 结束时一次性交棒给 Pablo。"))
         lines.append("")
-        for c in [x for x in dc.DEMO_CUES if x["speaker"] == "Liam"]:
+        for c in dc.DEMO_PART1_CUES:
             trig = c["trigger_en"] if lang == "EN" else c["trigger_zh"]
             lines.append(f"**{c['ts']}** *[{trig}]*  {c['spoken']}")
             lines.append("")
 
-        lines.append(tr(lang, "## Pablo   /   Main Talk (Slides 7–11 · 02:18–04:54)", "## Pablo   /   下半场主讲稿（Slides 7–11 · 02:18–04:54）"))
+        lines.append(tr(lang, "## Pablo   /   Main Talk (Slides 8–12 · 03:17–05:53)", "## Pablo   /   下半场主讲稿（Slides 8–12 · 03:17–05:53）"))
         lines.append("")
-        lines.append(tr(lang, "Take over on Slide 7. After Slide 11, advance to Slide 12, click the embedded video, and let Liam start the demo narration.", "从第 7 页接手；第 11 页讲完切到第 12 页点击视频，交由 Liam 开启演示解说。"))
+        lines.append(tr(lang, "Take over on Slide 8 right after Liam's Part 1 demo. After Slide 12, advance directly to Slide 13 and play your Part 2 video.", "在 Liam 放完第 7 页视频后接手第 8 页；第 12 页讲完直接翻到第 13 页播放下半场视频。"))
         lines.append("")
         for s in dc.MAIN_SLIDES[6:]:
             lines.append(f"### {s['time']}   {s['num']}. {s['title_en']}")
@@ -628,11 +720,11 @@ def write_guides_and_pdfs():
             lines.append(s["spoken"])
             lines.append("")
 
-        lines.append(tr(lang, "## Pablo   /   Demo Narration (Slide 12 · Video 01:13–02:27)", "## Pablo   /   演示视频下半场解说（Slide 12 · 视频 01:13–02:27）"))
+        lines.append(tr(lang, "## Pablo   /   Live Demo Part 2 (Slide 13 · Video 00:00–01:17)", "## Pablo   /   演示视频下半场（Slide 13 · 视频 00:00–01:17）"))
         lines.append("")
-        lines.append(tr(lang, "Take over at 01:13 when the Weekly (DBMS2) green spotlight appears. Wait until 01:43 for the simulated outage card.", "01:13 画面切到周榜（绿色 DBMS2 框）时接手；注意模拟故障卡片在 01:43 才弹出，不要抢拍。"))
+        lines.append(tr(lang, "Click the video on Slide 13 to play/pause (starts cleanly at 00:00 on Part 2 card -> Weekly DBMS2; hover bottom edge to scrub). Leave the 9-card closing scorecard open for Q&A.", "点击第 13 页视频从 00:00 直接播放（单击暂停/续播，悬停底部自由拖进度条），播完停在九宫格总结页邀请老师提问。"))
         lines.append("")
-        for c in [x for x in dc.DEMO_CUES if x["speaker"] == "Pablo"]:
+        for c in dc.DEMO_PART2_CUES:
             trig = c["trigger_en"] if lang == "EN" else c["trigger_zh"]
             lines.append(f"**{c['ts']}** *[{trig}]*  {c['spoken']}")
             lines.append("")
@@ -656,7 +748,7 @@ def write_guides_and_pdfs():
                 lines.append(a)
                 lines.append("")
 
-        lines.append("[Report & Manual](report/report_and_manual.pdf)  /  [Two-Host Results](report/verified_revision_results.json)  /  [Checks](DEMO_CHECKS.md)  /  [Recording](demo_walkthrough_en.mp4)")
+        lines.append("[Report & Manual](report/report_and_manual.pdf)  /  [Two-Host Results](report/verified_revision_results.json)  /  [Checks](DEMO_CHECKS.md)  /  [Demo Part 1](demo_walkthrough_en_part1_liam.mp4)  /  [Demo Part 2](demo_walkthrough_en_part2_pablo.mp4)  /  [Full Video](demo_walkthrough_en.mp4)")
 
         md_path = ROOT / f"DEFENSE_PRESENTER_GUIDE_{lang}.md"
         md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -682,18 +774,18 @@ def render_speaker_pdf(speaker: str, out_pdf: Path, tmp_dir: Path):
     accent = "#1D4ED8" if is_liam else "#006D68"
     accent_bg = "#EFF6FF" if is_liam else "#E6F5F3"
     main_slides = dc.MAIN_SLIDES[:6] if is_liam else dc.MAIN_SLIDES[6:]
-    demo_cues = [c for c in dc.DEMO_CUES if c["speaker"] == speaker]
-    main_span = "Slides 1–6 · 00:00–02:18 (2m 18s)" if is_liam else "Slides 7–11 · 02:18–04:54 (2m 36s)"
-    demo_span = "Slide 12 Video · 00:00–01:13 (1m 13s)" if is_liam else "Slide 12 Video · 01:13–02:27 (1m 14s)"
+    demo_cues = dc.DEMO_PART1_CUES if is_liam else dc.DEMO_PART2_CUES
+    main_span = "Slides 1–6 · 00:00–02:18 (2m 18s)" if is_liam else "Slides 8–12 · 03:17–05:53 (2m 36s)"
+    demo_span = "Slide 7 · Demo Part 1 (00:00–00:59)" if is_liam else "Slide 13 · Demo Part 2 (00:00–01:17)"
     handoff_main = (
-        "HANDOFF AFTER SLIDE 6 → Advance to Slide 7 and pass cleanly to Pablo."
+        "NEXT → Advance directly to Slide 7 and click the embedded Part 1 video (click to play/pause, hover bottom to scrub)."
         if is_liam
-        else "HANDOFF AFTER SLIDE 11 → Advance to Slide 12, click the embedded video, and let Liam start."
+        else "NEXT → Advance directly to Slide 13 and click the embedded Part 2 video (click to play/pause, hover bottom to scrub)."
     )
     handoff_demo = (
-        "HANDOFF AT 01:11–01:13 → Finish before Weekly (DBMS2) green spotlight; Pablo takes over at 01:13."
+        "SINGLE HANDOFF AT 00:59 → Once HDFS video finishes, hand over cleanly to Pablo for Slides 8–13!"
         if is_liam
-        else "CLOSE AT 02:22–02:27 → Stay on the closing 9-card scorecard and invite professor questions."
+        else "CLOSE AT 01:11–01:17 → Leave the closing 9-card scorecard open and invite professor questions."
     )
     slide_blocks = [
         f"""<div class="card"><div class="card-head"><span class="time">{html_lib.escape(s['time'])}</span>
@@ -740,7 +832,7 @@ def render_speaker_pdf(speaker: str, out_pdf: Path, tmp_dir: Path):
       <div class="handoff">{html_lib.escape(handoff_main)}</div>
       <div class="page-break"></div>
       <div class="hdr"><div><h1>Demo Narration — {html_lib.escape(speaker)}</h1>
-      <div class="sub">Slide 12 Silent Video (demo_walkthrough_en.mp4 · 02:27) · Start clock at playback</div></div>
+      <div class="sub">{'Slide 7 Silent Video (demo_walkthrough_en_part1_liam.mp4 · 00:59)' if is_liam else 'Slide 13 Silent Video (demo_walkthrough_en_part2_pablo.mp4 · 01:17)'} · Click to Play/Pause · Hover Bottom to Scrub</div></div>
       <div class="badge">{html_lib.escape(demo_span)}</div></div>
       <div class="sec">Part 2 · Live Video Cues ({html_lib.escape(demo_span)})</div>
       {"".join(demo_blocks)}
@@ -809,12 +901,12 @@ def render_guide_pdf(lang: str, out_pdf: Path, tmp_dir: Path):
       <div class="intro">{html_lib.escape(intro)}</div></div>
       <h2>{tr(lang, 'Liam — Main Talk (Slides 1–6 · 00:00–02:18)', 'Liam — 上半场主讲稿（Slides 1–6 · 00:00–02:18）')}</h2>
       {slide_list(dc.MAIN_SLIDES[:6])}
-      <h2>{tr(lang, 'Liam — Demo Narration (Slide 12 · Video 00:00–01:13)', 'Liam — 视频上半场解说（Slide 12 · 00:00–01:13）')}</h2>
+      <h2>{tr(lang, 'Liam — Live Demo Part 1 (Slide 7 · Video 00:00–00:59)', 'Liam — 演示视频上半场（Slide 7 · 视频 00:00–00:59）')}</h2>
       {demo_list('Liam')}
       <div class="pb"></div>
-      <h2>{tr(lang, 'Pablo — Main Talk (Slides 7–11 · 02:18–04:54)', 'Pablo — 下半场主讲稿（Slides 7–11 · 02:18–04:54）')}</h2>
+      <h2>{tr(lang, 'Pablo — Main Talk (Slides 8–12 · 03:17–05:53)', 'Pablo — 下半场主讲稿（Slides 8–12 · 03:17–05:53）')}</h2>
       {slide_list(dc.MAIN_SLIDES[6:])}
-      <h2>{tr(lang, 'Pablo — Demo Narration (Slide 12 · Video 01:13–02:27)', 'Pablo — 视频下半场解说（Slide 12 · 01:13–02:27）')}</h2>
+      <h2>{tr(lang, 'Pablo — Live Demo Part 2 (Slide 13 · Video 00:00–01:17)', 'Pablo — 演示视频下半场（Slide 13 · 视频 00:00–01:17）')}</h2>
       {demo_list('Pablo')}
       <div class="pb"></div>
       <h2>{tr(lang, 'Professor Q&A Bank (22 Key Technical Questions)', '老师核心答辩问答库（22 题深度预案）')}</h2>
