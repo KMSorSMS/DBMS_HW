@@ -627,8 +627,8 @@ CHAPTER_2_BLOCKS = [
 
 SLIDE_COACHING = {
     1: {
-        "meaning": "大家好，我是 Liam，旁边是我的队友 Pablo。我们搭建了一套跑在两台服务器上的分布式数据库，用来支撑跨地区的文章阅读平台。前半段我来讲整体架构、数据怎么切分存放、怎么批量导入以及实时监控；后半段由 Pablo 来讲查询加速、跨机事务、媒体存储、故障切换和弹性扩容。",
-        "action": "面带微笑、语速放慢（约 20 秒）。说到 Pablo 时自然抬手示意一下队友。封面非常干净，不用指屏幕上的文字。",
+        "meaning": "大家好，我是 Liam，旁边是我的队友 Pablo。我们搭建了一套双主机分布式数据库来支撑文章阅读平台。前半段我来讲系统架构和数据布局；后半段由 Pablo 来讲查询优化、跨机事务与高可用容错扩容。",
+        "action": "面带微笑、语速自然（约 15 秒）。说到 Pablo 时自然抬手示意队友，封面干净无需指字。",
         "tips": [
             "**two-host distributed database**：双主机分布式数据库（一套数据库同时跑在两台独立的 Linux 物理服务器上，对外像一台统一数据库一样工作）。",
             "**sharding**：分片（把一张大表按规则切成几块，分别存到不同的数据库服务器上）。",
@@ -663,7 +663,7 @@ SLIDE_COACHING = {
         ],
     },
     5: {
-        "meaning": "批量导入阶段，我们用并行的 `LOAD DATA LOCAL INFILE` 管道在 18.22 秒内把 102 万条结构化数据切分导入两台主机：北京节点分到 5,957 位用户和 565,705 条阅读记录，香港节点存其余部分。导完后我们立刻做数据核验：把用户表和阅读表跨节点连起来查，精确返回 100 万条（零丢失、零重复）；统计文章总数时，即使物理上两台库一共存了 14,500 行，哪怕把优化开关里的分片裁剪关掉，系统依然准确返回逻辑总数 10,000 篇。",
+        "meaning": "批量导入阶段，并行 `LOAD DATA` 管道在 18.22 秒内把 102 万条数据导入两台主机（柱状图直观显示了北京/香港分布，无需念细数）。导完立刻核验：User 与 Read 连接精确返回 100 万行；统计文章总数时，即便关闭分片裁剪，也精确返回逻辑总数 10,000 篇，而不是物理上的 14,500 行。",
         "action": "手指点过上方三个大号数字（`18.22 s`、`1,000,000`、`10,000`），再顺手扫一下下方三条彩色比例柱即可。",
         "tips": [
             "**LOAD DATA**：MySQL 原生的高速批量导文件命令（完整语法 `LOAD DATA LOCAL INFILE`），两台主机并行把切好的 `.tsv` 数据文件直灌进表里，绕过 SQL 解析开销，比 2,000 行批量 `INSERT`（23.02 s）快 1.26 倍。",
@@ -672,7 +672,7 @@ SLIDE_COACHING = {
         ],
     },
     6: {
-        "meaning": "我们自研的实时 Web 控制台把整个集群的状态浓缩在一块屏幕上。上方表格实时展示全部 5 个 MySQL 节点，可以看到两个热备库的行数和主库完全一致、GTID 同步延迟为 0 秒，同时扩展节点 DBMS3 处于空闲待命状态。下方还能实时查看 11 个分片的归属目录，以及两台 HDFS 数据节点各自存满 30,496 个数据块。接下来由 Pablo 为大家介绍我们如何加速查询、保证双副本写原子性、分发媒体，以及应对故障和动态扩容。",
+        "meaning": "实时 Web 控制台直观验证了 5 台 MySQL 节点主备延迟 0 秒、11 个分片目录以及两台各自存满 30,496 个数据块的 HDFS 节点（细节留在第 12 页视频开头展开，这里不重复）。接下来交棒给 Pablo 讲查询优化、XA 事务、HDFS 校验、真实容错与弹性扩容。",
         "action": "左边正在自动循环播放真实集群监控动图！顺着动图点出上方 5 节点表和下方分片目录，最后一句微笑转向 Pablo，切到第 7 页完成交棒。",
         "tips": [
             "**zero-second GTID lag**：备库追赶主库的延迟为 0 秒，说明主库写完的数据备库已经立刻同步好了。",
@@ -950,11 +950,11 @@ QA_COACHING = {
 
 SCHEDULE_HEADERS = ["阶段", "主讲人", "时间窗口", "时长", "语速参考（WPM = 每分钟英文词数）"]
 SCHEDULE_ROWS = [
-    ["第 1–6 页（封面、三通路、双机架构、五表分片、批量导入、实时监控动图）", "**Ziwei Yuan (Liam)**", "`00:00–03:00`", "3 分 00 秒", "~119 WPM（从容自然）"],
-    ["第 7–11 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含实机动图）", "**Pablo Biedma**", "`03:00–06:05`", "3 分 05 秒", "~123 WPM（紧凑清晰）"],
+    ["第 1–6 页（封面、三通路、双机架构、五表分片、批量导入、实时监控动图）", "**Ziwei Yuan (Liam)**", "`00:00–02:18`", "2 分 18 秒", "~113 WPM（从容自然）"],
+    ["第 7–11 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含实机动图）", "**Pablo Biedma**", "`02:18–04:54`", "2 分 36 秒", "~115 WPM（紧凑从容）"],
     ["第 12 页完整视频上半场（监控、SQL 裁剪/连接、Be-Read、日榜与视频）", "**Ziwei Yuan (Liam)**", "视频 `00:00–01:13`", "1 分 13 秒", "~93 WPM（留有余量）"],
     ["第 12 页完整视频下半场（周/月榜、XA 写与迁区、主备切换、DBMS3 扩缩容）", "**Pablo Biedma**", "视频 `01:13–02:27`", "1 分 14 秒", "~105 WPM（留有余量）"],
-    ["**合计（含约 15 秒切页与启动视频缓冲）**", "**50/50 均分**", "**约 08:45**", "**留 1 分钟+ 现场缓冲**", "**稳稳控制在 10 分钟内**"],
+    ["**合计（含约 15 秒切页与启动视频缓冲）**", "**~50/50 均分**", "**约 07:36**", "**稳控 8 分钟内**", "**预留 2 分钟+ 给 QA**"],
 ]
 
 
@@ -1096,10 +1096,10 @@ FOOTER_LINKS = [
 
 def build_markdown() -> str:
     md: list[str] = []
-    md.append(f"# {dc.META['title_zh']} — 零基础全景答辩手册（9 分钟版）")
+    md.append(f"# {dc.META['title_zh']} — 零基础全景答辩手册（8 分钟精炼版）")
     md.append("")
     md.append("> **团队成员**：Ziwei Yuan (Liam) `2026310771`（组长 · Slides 1–6 & 视频 00:00–01:13） / Pablo Biedma `2026380020`（Slides 7–11 & 视频 01:13–02:27）  ")
-    md.append("> **答辩日期**：2026 年 12 月 29 日  ｜  **目标时长**：约 **8 分 45 秒**（为 10 分钟答辩留出 1 分钟以上现场缓冲）")
+    md.append("> **答辩日期**：2026 年 12 月 29 日  ｜  **目标时长**：约 **7 分 36 秒 – 8 分 00 秒**（稳留 **2 分钟+** 给老师 Q&A）")
     md.append("")
     md.append(
         "**阅读说明**：这本手册专门为零数据库基础的同学设计——**开头不放死记硬背的术语表**，每个专业机制都会在用到它的那一段讲透「**是什么 → 会出什么问题 → 我们怎么解决**」；"
@@ -1117,7 +1117,7 @@ def build_markdown() -> str:
     md.append("")
 
     # Chapter 3
-    md.append("## 第三章：9 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）")
+    md.append("## 第三章：8 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）")
     md.append("")
     md.append(dc.META["budget_zh"])
     md.append("")
@@ -1134,7 +1134,7 @@ def build_markdown() -> str:
     md.append("")
 
     # Liam Main Talk
-    md.append("## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–03:00）")
+    md.append("## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–02:18）")
     md.append("")
     md.append("从第 1 页封面开始，放轻松、照着自然语速讲；第 6 页最后一句微笑交棒给 Pablo 并翻到第 7 页。")
     md.append("")
@@ -1161,7 +1161,7 @@ def build_markdown() -> str:
         md.append("")
 
     # Pablo Main Talk
-    md.append("## Pablo   /   下半场主讲稿（Slides 7–11 · 03:00–06:05）")
+    md.append("## Pablo   /   下半场主讲稿（Slides 7–11 · 02:18–04:54）")
     md.append("")
     md.append("以下为 Pablo 主讲内容（保留完整英文原稿，并附上每页中文梗概与术语速解，方便你听懂衔接、在第 11 页结束时顺畅接回第 12 页视频）。")
     md.append("")
@@ -1416,7 +1416,7 @@ code {{ font-family: "SF Mono", Menlo, monospace; font-size: 9px; background: #F
 <div class="cover">
   <div class="kicker">DISTRIBUTED DATABASE SYSTEMS · 2026-12-29 FINAL DEFENSE HANDBOOK</div>
   <h1>面向跨地域文章阅读的分布式数据库系统 — 零基础全景答辩手册</h1>
-  <div class="meta">Ziwei Yuan (Liam) 2026310771（组长 · Slides 1–6 &amp; 视频上半场）  ｜  Pablo Biedma 2026380020（Slides 7–11 &amp; 视频下半场）  ｜  目标时长约 08:45（留 1 分钟+ 现场缓冲）</div>
+  <div class="meta">Ziwei Yuan (Liam) 2026310771（组长 · Slides 1–6 &amp; 视频上半场）  ｜  Pablo Biedma 2026380020（Slides 7–11 &amp; 视频下半场）  ｜  目标时长约 07:36（稳留 2 分钟+ 给 Q&amp;A）</div>
   <div class="note">
     <strong>阅读说明：</strong>这本手册专门为零数据库基础的同学编写——<strong>开头不放死记硬背的术语表</strong>，每个专业机制都会在用到它的那一段讲透「<strong>是什么 → 会出什么问题 → 我们怎么解决</strong>」；每一章、每一道 Q&amp;A 都 100% 独立自洽，假设你只看这一份文档就能完全听懂整套系统怎么工作、上台怎么讲、以及老师会怎么问。
   </div>
@@ -1427,11 +1427,11 @@ code {{ font-family: "SF Mono", Menlo, monospace; font-size: 9px; background: #F
 {ch2_html}
 
 <div class="pb"></div>
-<h2 class="ch">第三章：9 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）</h2>
+<h2 class="ch">第三章：8 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）</h2>
 <p>{md_inline_to_html(dc.META['budget_zh'])} 第 6–11 页已内嵌 <strong>1.5× 速自动循环实机动图</strong>，第 12 页嵌入完整 <strong>02:27 无声英文视频</strong>（备用文件 <code>demo_walkthrough_en.mp4</code>）。下表中的 <code>WPM</code> 指每分钟讲的英文词数（Words Per Minute），日常从容演讲一般在 110–130 WPM。</p>
 {render_schedule_html()}
 
-<h3 class="sec" style="color:#1D4ED8;">Liam 上半场主讲稿（Slides 1–6 · 00:00–03:00）</h3>
+<h3 class="sec" style="color:#1D4ED8;">Liam 上半场主讲稿（Slides 1–6 · 00:00–02:18）</h3>
 <p>从第 1 页封面开始，放轻松按自然语速讲；第 6 页最后一句微笑交棒给 Pablo 并翻到第 7 页。</p>
 {render_slides_html(dc.MAIN_SLIDES[:6], True)}
 
@@ -1440,7 +1440,7 @@ code {{ font-family: "SF Mono", Menlo, monospace; font-size: 9px; background: #F
 {render_demo_html("Liam")}
 
 <div class="pb"></div>
-<h3 class="sec" style="color:#006D68;">Pablo 下半场主讲稿（Slides 7–11 · 03:00–06:05 · 附完整中文大意与术语速解）</h3>
+<h3 class="sec" style="color:#006D68;">Pablo 下半场主讲稿（Slides 7–11 · 02:18–04:54 · 附完整中文大意与术语速解）</h3>
 <p>保留完整英文原稿并附上每页中文梗概与术语速解，方便你听懂衔接、在第 11 页末尾自然接回第 12 页视频。</p>
 {render_slides_html(dc.MAIN_SLIDES[6:], False)}
 

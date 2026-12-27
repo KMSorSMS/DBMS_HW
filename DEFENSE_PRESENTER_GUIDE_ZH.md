@@ -1,7 +1,7 @@
-# 面向跨地域文章阅读的分布式数据库系统 — 零基础全景答辩手册（9 分钟版）
+# 面向跨地域文章阅读的分布式数据库系统 — 零基础全景答辩手册（8 分钟精炼版）
 
 > **团队成员**：Ziwei Yuan (Liam) `2026310771`（组长 · Slides 1–6 & 视频 00:00–01:13） / Pablo Biedma `2026380020`（Slides 7–11 & 视频 01:13–02:27）  
-> **答辩日期**：2026 年 12 月 29 日  ｜  **目标时长**：约 **8 分 45 秒**（为 10 分钟答辩留出 1 分钟以上现场缓冲）
+> **答辩日期**：2026 年 12 月 29 日  ｜  **目标时长**：约 **7 分 36 秒 – 8 分 00 秒**（稳留 **2 分钟+** 给老师 Q&A）
 
 **阅读说明**：这本手册专门为零数据库基础的同学设计——**开头不放死记硬背的术语表**，每个专业机制都会在用到它的那一段讲透「**是什么 → 会出什么问题 → 我们怎么解决**」；每一章、每一道 Q&A 都 100% 独立自洽，假设你只看这一份文档就能完全听懂整套系统怎么工作、上台怎么讲、以及老师会怎么问。
 
@@ -236,37 +236,37 @@ MySQL 8.0 的 **GTID（Global Transaction Identifier，全局事务编号）** �
 
 ---
 
-## 第三章：9 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）
+## 第三章：8 分钟双人答辩实操讲稿（含逐页中文意译、动作提示与术语小贴士）
 
-9 分钟双人联合答辩方案（实测约 8 分 45 秒，预留 15 秒缓冲，严格不超过 9 分钟）。Liam 主讲第 1–6 页（3 分 00 秒），Pablo 主讲第 7–11 页（3 分 05 秒），随后在第 12 页播放 2 分 27 秒无声英文演示视频：Liam 解说 00:00–01:13（73 秒），Pablo 接手解说 01:13–02:27（74 秒）。两人发言时长近乎 50/50 均分（Liam 4 分 13 秒，Pablo 4 分 19 秒）。以下英文讲稿与两版 PPT 演讲者备注完全一致。
+8 分钟双人联合答辩方案（实测约 7 分 36 秒，在 10 分钟总时长内稳留 2 分钟以上给老师 Q&A）。Liam 主讲第 1–6 页（2 分 18 秒），Pablo 主讲第 7–11 页（2 分 36 秒），随后在第 12 页播放 2 分 27 秒无声英文演示视频：Liam 解说 00:00–01:13（73 秒），Pablo 接手解说 01:13–02:27（74 秒）。两人发言时长保持近 50/50 均分（Liam 3 分 31 秒，Pablo 3 分 50 秒）。以下英文讲稿与两版 PPT 演讲者备注完全一致。
 
 第 6–11 页已直接内嵌 **1.5× 速自动循环的实机演示 GIF 动图**；第 12 页保留完整 **02:27 无声英文演示视频**（在 PowerPoint 放映模式下点击离线播放，备用文件：[demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)）。问答阶段停留在第 12 页即可。下表中的 **`WPM`** 指每分钟讲的英文词数（Words Per Minute），日常从容演讲一般在 110–130 WPM 之间。
 
 | 阶段 | 主讲人 | 时间窗口 | 时长 | 语速参考（WPM = 每分钟英文词数） |
 |---|---|---|---|---|
-| 第 1–6 页（封面、三通路、双机架构、五表分片、批量导入、实时监控动图） | **Ziwei Yuan (Liam)** | `00:00–03:00` | 3 分 00 秒 | ~119 WPM（从容自然） |
-| 第 7–11 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含实机动图） | **Pablo Biedma** | `03:00–06:05` | 3 分 05 秒 | ~123 WPM（紧凑清晰） |
+| 第 1–6 页（封面、三通路、双机架构、五表分片、批量导入、实时监控动图） | **Ziwei Yuan (Liam)** | `00:00–02:18` | 2 分 18 秒 | ~113 WPM（从容自然） |
+| 第 7–11 页（查询优化/Q4、XA 2PC、HDFS/Top-5、高可用、扩缩容——均含实机动图） | **Pablo Biedma** | `02:18–04:54` | 2 分 36 秒 | ~115 WPM（紧凑从容） |
 | 第 12 页完整视频上半场（监控、SQL 裁剪/连接、Be-Read、日榜与视频） | **Ziwei Yuan (Liam)** | 视频 `00:00–01:13` | 1 分 13 秒 | ~93 WPM（留有余量） |
 | 第 12 页完整视频下半场（周/月榜、XA 写与迁区、主备切换、DBMS3 扩缩容） | **Pablo Biedma** | 视频 `01:13–02:27` | 1 分 14 秒 | ~105 WPM（留有余量） |
-| **合计（含约 15 秒切页与启动视频缓冲）** | **50/50 均分** | **约 08:45** | **留 1 分钟+ 现场缓冲** | **稳稳控制在 10 分钟内** |
+| **合计（含约 15 秒切页与启动视频缓冲）** | **~50/50 均分** | **约 07:36** | **稳控 8 分钟内** | **预留 2 分钟+ 给 QA** |
 
-## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–03:00）
+## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–02:18）
 
 从第 1 页封面开始，放轻松、照着自然语速讲；第 6 页最后一句微笑交棒给 Pablo 并翻到第 7 页。
 
-### 00:00–00:20   1. A Distributed Database for Article Readership（面向跨地域文章阅读的分布式数据库系统）
+### 00:00–00:15   1. A Distributed Database for Article Readership（面向跨地域文章阅读的分布式数据库系统）
 
-Hello everyone. I'm Liam, and this is Pablo. We built a two-host distributed database for cross-region article readership. I will cover our architecture, sharding, bulk load, and monitor, and Pablo will cover query optimization, XA transactions, media, failover, and scaling.
+Hello everyone. I'm Liam, and this is Pablo. We built a two-host distributed database for article readership. I'll cover architecture and data layout; Pablo will cover optimization, transactions, and resilience.
 
-- **这句话你在讲什么（中文意译）**：大家好，我是 Liam，旁边是我的队友 Pablo。我们搭建了一套跑在两台服务器上的分布式数据库，用来支撑跨地区的文章阅读平台。前半段我来讲整体架构、数据怎么切分存放、怎么批量导入以及实时监控；后半段由 Pablo 来讲查询加速、跨机事务、媒体存储、故障切换和弹性扩容。
-- **现场动作与视线**：面带微笑、语速放慢（约 20 秒）。说到 Pablo 时自然抬手示意一下队友。封面非常干净，不用指屏幕上的文字。
+- **这句话你在讲什么（中文意译）**：大家好，我是 Liam，旁边是我的队友 Pablo。我们搭建了一套双主机分布式数据库来支撑文章阅读平台。前半段我来讲系统架构和数据布局；后半段由 Pablo 来讲查询优化、跨机事务与高可用容错扩容。
+- **现场动作与视线**：面带微笑、语速自然（约 15 秒）。说到 Pablo 时自然抬手示意队友，封面干净无需指字。
 - **本页术语秒懂**：**two-host distributed database**：双主机分布式数据库（一套数据库同时跑在两台独立的 Linux 物理服务器上，对外像一台统一数据库一样工作）。
 - **本页术语秒懂**：**sharding**：分片（把一张大表按规则切成几块，分别存到不同的数据库服务器上）。
 - **本页术语秒懂**：**XA transactions**：跨库原子事务（保证同时改两台数据库时，要么两边都成功，要么两边都撤销，不会只改成功一半）。
 
-### 00:20–00:50   2. Where Should a Single Read Event Go?（一次阅读请求涉及的三条数据通路）
+### 00:15–00:37   2. Where Should a Single Read Event Go?（一次阅读请求涉及的三条数据通路）
 
-Let's start with a simple example. A Beijing reader opens a technology article with text, images, and video. Our coordinator routes this request along three paths. First, the user and read record stay together on DBMS1 for fast local joins. Second, technology articles stay on DBMS2 as one copy. Third, heavy media stays outside MySQL and streams from HDFS.
+Consider a Beijing reader opening a technology article with text, images, and video. Our coordinator splits this into three paths: user and read stay together on DBMS1 for local joins, technology metadata lives on DBMS2, and heavy media streams directly from HDFS.
 
 - **这句话你在讲什么（中文意译）**：先看一个最具体的例子：一位北京读者打开了一篇科技文章，里面既有正文、也有多张图片和视频。我们的协调器会把这一次请求拆成三条路处理：第一，这位用户的信息和他的阅读记录一起放在北京节点 DBMS1，方便本地快速关联；第二，科技类文章只在 DBMS2 存一份；第三，大体积的文本、图片、视频根本不塞进 MySQL 数据库，而是直接从分布式文件系统 HDFS 流式读取。
 - **现场动作与视线**：手势顺着屏幕从左往右划过：左侧「北京读者」→ 中间黑色「协调器」→ 右侧三条彩色卡片（蓝 DBMS1、绿 DBMS2、黄 HDFS）。
@@ -274,9 +274,9 @@ Let's start with a simple example. A Beijing reader opens a technology article w
 - **本页术语秒懂**：**local joins**：本地连接（需要把两张表按相同编号拼在一起时，两张表刚好在同一台数据库里，不用跨网线把海量数据搬来搬去）。
 - **本页术语秒懂**：**HDFS**：Hadoop 分布式文件系统（专门用来存照片、视频、大文本这类非结构化大文件的分布式网盘，避免把关系型数据库撑爆）。
 
-### 00:50–01:24   3. Two Physical Hosts Share Every Role（两台物理主机协同承载计算、互备与媒体存储）
+### 00:37–01:05   3. Two Physical Hosts Share Every Role（两台物理主机协同承载计算、互备与媒体存储）
 
-Here is our live deployment across two Linux servers, qjh000 and qjh002. On host one, our coordinator parses SQL with sqlglot, stores the 11-fragment catalog in SQLite, and caches repeated reads in Redis 7. Each host runs one MySQL 8 primary and a cross-host GTID hot standby for the other primary, plus DBMS3 on host two for scaling. Below, two HDFS DataNodes replicate every media block across both hosts.
+Across two Linux servers, qjh000 and qjh002, our host-one coordinator parses SQL with sqlglot, persists the 11-fragment catalog in SQLite, and caches reads in Redis 7. Each host pairs a MySQL 8 primary with the other's cross-host GTID hot standby, plus DBMS3 for scaling. Below, two HDFS DataNodes store every media block twice.
 
 - **这句话你在讲什么（中文意译）**：这是我们在实验室两台真实 Linux 服务器 `qjh000` 和 `qjh002` 上的部署全景。主机一跑着核心协调器——用 `sqlglot` 解析 SQL 语句，用 SQLite 持久化保存 11 个分片的归属目录，并用 Redis 7 缓存高频查询结果。每台主机都各跑一个 MySQL 8 主数据库，同时替对方主机跑一个实时同步的 GTID 热备库；主机二还额外预留了 DBMS3 用来随时扩容。最下面两个 HDFS 数据节点把所有媒体文件跨机存成双副本。
 - **现场动作与视线**：按「左上角协调器 + Redis → 中间黄色虚线交叉热备箭头 → 右侧紫色 DBMS3 → 底部两台 HDFS 节点」顺序轻轻点一下即可。
@@ -284,9 +284,9 @@ Here is our live deployment across two Linux servers, qjh000 and qjh002. On host
 - **本页术语秒懂**：**SQLite 11-fragment catalog**：挂载在宿主机持久化硬盘卷上的 SQLite「11 块分片花名册」，记录每块数据目前归哪台 MySQL 管，容器重启也不会失忆。
 - **本页术语秒懂**：**GTID hot standby**：基于全局事务编号（GTID）的实时热备库。主库每写一笔账都有唯一流水号，备库一直在线同步跟跑，一旦主库挂了能立刻顶班。
 
-### 01:24–02:00   4. Where the Five Tables Live Across Both Sites（五张核心表的水平分片、派生同地与双副本布局）
+### 01:05–01:34   4. Where the Five Tables Live Across Both Sites（五张核心表的水平分片、派生同地与双副本布局）
 
-This diagram shows all five course placement rules. At the top, User is split by region, and Read follows User so every reader's records stay on the same node. In the middle, science articles and Be-Read statistics are replicated on both DBMS1 and DBMS2, while technology stays on DBMS2. At the bottom, Popular-Rank puts daily rankings on DBMS1 and weekly or monthly on DBMS2. Replicating science lets both sites join locally.
+Here are all five placement rules. User splits by region, and Read follows User so each reader's history stays local. Science articles and Be-Read are replicated on both DBMS1 and DBMS2, while technology stays on DBMS2. Popular-Rank places daily on DBMS1 and weekly or monthly on DBMS2. Replicating science lets both sites run three-way joins locally.
 
 - **这句话你在讲什么（中文意译）**：这张图完整展示了课程要求的五张表放置规则。最上面，User 用户表按地区切分（北京去 DBMS1，香港去 DBMS2），Read 阅读记录表紧跟 User 走派生分片，确保每个人的阅读记录都在他自己所在的那台机器上。中间，科学类文章和它的被阅读统计表 Be-Read 在 DBMS1 和 DBMS2 各存一份双副本，而科技类只放在 DBMS2。最下面，热门排行榜 Popular-Rank 按时间窗口切分，日榜放 DBMS1，周榜和月榜放 DBMS2。给科学类留双副本，是为了让两台主机都能在本地直接完成三表连接。
 - **现场动作与视线**：按上（蓝/绿两块）→ 中（整行绿色大框 + `XA 2PC` 双箭头）→ 下（黄色日/周月榜）三层从上到下讲，非常直观。
@@ -294,21 +294,21 @@ This diagram shows all five course placement rules. At the top, User is split by
 - **本页术语秒懂**：**Be-Read**：文章被阅读汇总表，统计每篇文章累计的阅读**次数**（不是去重人数）以及点赞、评论、分享次数和用户列表。
 - **本页术语秒懂**：**three-way joins locally**：三表本地连接（把 User、Read、Article 三张表拼在一起查；因为三张表在两台机器本地都齐全，各自算完就行，不用跨网传几十万行数据）。
 
-### 02:00–02:28   5. Loading and Verifying 1.02 Million Rows（18.22 秒完成 102 万行并行导入与零误差核验）
+### 01:34–01:55   5. Loading and Verifying 1.02 Million Rows（18.22 秒完成 102 万行并行导入与零误差核验）
 
-For bulk loading, parallel LOAD DATA ingests 1.02 million structured rows in 18.22 seconds. Beijing receives 5,957 users and 565,705 reads, and Hong Kong holds the rest. We verify integrity immediately: joining User and Read returns exactly one million rows, and counting Article returns ten thousand logical rows—not 14,500 physical rows—even with pruning off.
+Parallel LOAD DATA ingests 1.02 million rows in 18.22 seconds across both hosts. Immediately after loading, joining User and Read returns exactly one million rows, and counting Article returns ten thousand logical rows—not 14,500 physical rows—even with pruning off.
 
-- **这句话你在讲什么（中文意译）**：批量导入阶段，我们用并行的 `LOAD DATA LOCAL INFILE` 管道在 18.22 秒内把 102 万条结构化数据切分导入两台主机：北京节点分到 5,957 位用户和 565,705 条阅读记录，香港节点存其余部分。导完后我们立刻做数据核验：把用户表和阅读表跨节点连起来查，精确返回 100 万条（零丢失、零重复）；统计文章总数时，即使物理上两台库一共存了 14,500 行，哪怕把优化开关里的分片裁剪关掉，系统依然准确返回逻辑总数 10,000 篇。
+- **这句话你在讲什么（中文意译）**：批量导入阶段，并行 `LOAD DATA` 管道在 18.22 秒内把 102 万条数据导入两台主机（柱状图直观显示了北京/香港分布，无需念细数）。导完立刻核验：User 与 Read 连接精确返回 100 万行；统计文章总数时，即便关闭分片裁剪，也精确返回逻辑总数 10,000 篇，而不是物理上的 14,500 行。
 - **现场动作与视线**：手指点过上方三个大号数字（`18.22 s`、`1,000,000`、`10,000`），再顺手扫一下下方三条彩色比例柱即可。
 - **本页术语秒懂**：**LOAD DATA**：MySQL 原生的高速批量导文件命令（完整语法 `LOAD DATA LOCAL INFILE`），两台主机并行把切好的 `.tsv` 数据文件直灌进表里，绕过 SQL 解析开销，比 2,000 行批量 `INSERT`（23.02 s）快 1.26 倍。
 - **本页术语秒懂**：**logical rows vs physical rows**：逻辑行数 vs 物理行数。1 万篇文章里，4,500 篇科学文章在两边各存了一份，所以两台机器硬盘上加起来有 `4,500 + 10,000 = 14,500` 物理行，但对外回答「系统里一共有多少篇文章」时必须去重回答 10,000。
 - **本页术语秒懂**：**with pruning off**：即使关闭「分片裁剪」优化，系统也会按分片覆盖或主键 `aid` 去重计数，绝不把科学类双副本算两遍。
 
-### 02:28–03:00   6. Real-Time Telemetry Across All Five Nodes（五节点数据库、11 分片目录与双机 HDFS 实时监控）
+### 01:55–02:18   6. Real-Time Telemetry Across All Five Nodes（五节点数据库、11 分片目录与双机 HDFS 实时监控）
 
-Our live Web Console tracks the whole cluster on one screen. The top table shows all five MySQL nodes, matching standby row counts, zero-second GTID lag, and an idle DBMS3 ready to join. Below it sit our 11-fragment catalog and both HDFS DataNodes at 30,496 blocks. Next, Pablo will show how we speed up queries, keep replicas atomic, serve media, and handle failures and scaling.
+Our live Web Console verifies all five MySQL nodes at zero-second GTID lag, our 11-fragment catalog, and both HDFS DataNodes at 30,496 blocks. Next, Pablo will cover query optimization, XA transactions, verified HDFS media, real failover, and elastic scaling.
 
-- **这句话你在讲什么（中文意译）**：我们自研的实时 Web 控制台把整个集群的状态浓缩在一块屏幕上。上方表格实时展示全部 5 个 MySQL 节点，可以看到两个热备库的行数和主库完全一致、GTID 同步延迟为 0 秒，同时扩展节点 DBMS3 处于空闲待命状态。下方还能实时查看 11 个分片的归属目录，以及两台 HDFS 数据节点各自存满 30,496 个数据块。接下来由 Pablo 为大家介绍我们如何加速查询、保证双副本写原子性、分发媒体，以及应对故障和动态扩容。
+- **这句话你在讲什么（中文意译）**：实时 Web 控制台直观验证了 5 台 MySQL 节点主备延迟 0 秒、11 个分片目录以及两台各自存满 30,496 个数据块的 HDFS 节点（细节留在第 12 页视频开头展开，这里不重复）。接下来交棒给 Pablo 讲查询优化、XA 事务、HDFS 校验、真实容错与弹性扩容。
 - **现场动作与视线**：左边正在自动循环播放真实集群监控动图！顺着动图点出上方 5 节点表和下方分片目录，最后一句微笑转向 Pablo，切到第 7 页完成交棒。
 - **本页术语秒懂**：**zero-second GTID lag**：备库追赶主库的延迟为 0 秒，说明主库写完的数据备库已经立刻同步好了。
 - **本页术语秒懂**：**30,496 blocks**：我们全套媒体一共有 30,496 个文件（10,000 文本 + 19,987 图片 + 509 视频），在 HDFS 里每个文件对应一个数据块，两台物理机各存满 30,496 块，一份都不缺。
@@ -344,13 +344,13 @@ Our live Web Console tracks the whole cluster on one screen. The top table shows
 **01:05** *[Tab 3 内嵌 HDFS 视频开始播放（在 01:11 前讲完交棒）]*  This video streams live from HDFS. Next, Pablo takes over.
 > 中文意思：这段视频也是直接从 HDFS 流式播出来的。接下来交给 Pablo 讲解后半段演示。
 
-## Pablo   /   下半场主讲稿（Slides 7–11 · 03:00–06:05）
+## Pablo   /   下半场主讲稿（Slides 7–11 · 02:18–04:54）
 
 以下为 Pablo 主讲内容（保留完整英文原稿，并附上每页中文梗概与术语速解，方便你听懂衔接、在第 11 页结束时顺畅接回第 12 页视频）。
 
-### 03:00–03:40   7. Local Joins Cut Q4 from 7.40 s to 7.18 ms（本地三表连接下推将 Q4 延迟从 7.40 秒降至 7.18 毫秒）
+### 02:18–02:51   7. Local Joins Cut Q4 from 7.40 s to 7.18 ms（本地三表连接下推将 Q4 延迟从 7.40 秒降至 7.18 毫秒）
 
-Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication, weighted two-phase aggregation, and local join pushdown. On Q4, ten alternating pairs with Redis off verified identical top-20 rows. Because 4,500 science articles exceed our 1,000-ID semijoin cap, the hybrid plan pushes User-Read locally and hash-joins in Python in 7.4 seconds. Pushing the full three-way join sends at most 20 rows per site—7.2 milliseconds, over a thousand times faster. Our O(1) table-version Redis cache lifts peak throughput to 721.9 QPS.
+Thanks Liam. Our sqlglot optimizer adds pruning, deduplication, two-phase aggregation, and local join pushdown. On Q4—ten alternating pairs with Redis off verifying identical top-20 rows—4,500 science articles exceed our 1,000-ID semijoin cap, so the hybrid plan hash-joins in Python in 7.4 seconds. Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,030× faster—and O(1) table-version Redis caching reaches 721.9 QPS.
 
 - **本页大意与衔接**：【Pablo 部分，帮你听懂上下文】Pablo 会先承接你的交棒，讲 `sqlglot` 查询优化器怎么做分片裁剪、副本去重、两阶段加权聚合和本地连接下推。然后重点讲 Q4（查全站「读了科学文章且点赞」按阅读号排前 20 条的三表连接查询）公平对照实验——关掉 Redis、交替跑 10 组、校验前 20 行完全一致：混合方案把 25.9 万条候选阅读拉回 Python 内存做哈希连接排序花了 7.4 秒，而利用科学双副本把三表连接直接下推到两台 MySQL 本地排序只各回传最多 20 行，延迟暴降到 7.2 毫秒（快 1,030.7 倍）；最后点出开启 Redis 7 `O(1)` 缓存后峰值吞吐提升到 721.9 QPS。
 - **你的配合提示**：你站在一旁放松倾听，熟悉 Pablo 讲到的数字，同时准备第 12 页视频开头。
@@ -358,9 +358,9 @@ Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication,
 - **关键术语速解**：**hash-joins（哈希连接）**：把 4,500 篇文章建成 Python 字典一步查表（避免 11.6 亿次笨循环）；混合方案慢到 7.4 秒的真正原因是跨网拉回 ~25.9 万条阅读并在 Python 内存里全量排序，而不是查表本身慢。
 - **关键术语速解**：**O(1) & QPS**：`O(1)` 表示改表时只需把版本号加 1 这固定一步就能让旧缓存瞬间失效，不用全量扫描；`QPS` 是每秒处理的查询次数（Queries Per Second）。
 
-### 03:40–04:18   8. Keeping Both Sites Atomic with MySQL XA 2PC（基于 MySQL XA 2PC 与持久化日志保障跨站点写原子性）
+### 02:51–03:23   8. Keeping Both Sites Atomic with MySQL XA 2PC（基于 MySQL XA 2PC 与持久化日志保障跨站点写原子性）
 
-Fast local joins require synchronized science copies. For any two-site write—like a science article or a read updating dual Be-Read rows—the coordinator acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, and recovery checks server UUIDs and receipts. Single-site inserts take 17 milliseconds, dual-site reads with Be-Read updates take 44 milliseconds, and a full XA Be-Read rebuild finishes in 2.34 seconds.
+To keep science replicas synchronized, any two-site write acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, with recovery checking server UUIDs and receipts. Under full durability, single-site inserts take 17 milliseconds, dual-site reads updating Be-Read take 44 milliseconds, and a full XA Be-Read rebuild takes 2.34 seconds.
 
 - **本页大意与衔接**：【Pablo 部分】本地三表连接快的前提是两边的科学类副本不能出现一高一低的数据不一致。Pablo 会解释每当写入波及两台机器时（比如新增科学文章，或新增一条阅读同时同步刷新两边的 Be-Read 统计），协调器如何通过全局操作门 `OperationGate` + MySQL XA 两阶段提交 + SQLite 持久化决策日志来保证两边同生共死，并报出开启严格双 1 落盘后的真实写入耗时（单站 17 ms、双站阅读+统计 44 ms、百万行全量 Be-Read 重建 2.34 秒）。
 - **你的配合提示**：左侧动图会实时播放科学文章在 DBMS1 和 DBMS2 双站同时增删改的过程。
@@ -368,9 +368,9 @@ Fast local joins require synchronized science copies. For any two-site write—l
 - **关键术语速解**：**in-branch receipt（分支内回执 `ddb_xa_receipt`）**：万一协调器断电重启后查 `XA RECOVER` 返回空，单凭空列表根本分不清「早已提交但回信丢了」还是「分支异常丢失/被回滚」；查同事务写入的回执行在不在，就能 100% 确证！
 - **关键术语速解**：**flush-on-commit durability（双 1 落盘）**：MySQL 开启 `innodb_flush_log_at_trx_commit=1`（保本机断电不丢已准备/已提交数据）和 `sync_binlog=1`（保变更流水不丢、防主备永久脱节）。
 
-### 04:18–04:53   9. 30,496 Verified HDFS Files & Top-5 Media Streaming（30,496 个媒体文件 100% SHA-256 核验与 Top-5 热门流式分发）
+### 03:23–03:52   9. 30,496 Verified HDFS Files & Top-5 Media Streaming（30,496 个媒体文件 100% SHA-256 核验与 Top-5 热门流式分发）
 
-MySQL stores only media references while HDFS serves every byte. With local fallback off, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, returning results and text previews in 17 to 32 milliseconds cold, or under 0.4 cached, while images and HTTP 206 video stream separately.
+With local fallback off, our WebHDFS SHA-256 audit verified all 30,496 HDFS files—15.6 gibibytes logical, 31.5 physical at RF 2, zero missing blocks. Top-5 routes daily to DBMS1 and weekly or monthly to DBMS2, returning query results and previews in 17 to 32 milliseconds cold—under 0.4 cached—with images and HTTP 206 video streamed separately.
 
 - **本页大意与衔接**：【Pablo 部分】这一页讲非结构化媒体与 Top-5 榜单。MySQL 只存文件路径指针，HDFS 真正存所有字节。关掉本地磁盘兜底后，我们对全部 30,496 个文件逐一做了 SHA-256 指纹核验，100% 一致（逻辑 15.6 GiB，双副本物理 31.5 GiB，0 丢失块）。Top-5 榜单日榜查榜走 DBMS1、周/月榜走 DBMS2，冷查返回接口结果和正文预览只要 17–32 ms（Redis 缓存下 <0.4 ms），图片和 HTTP 206 视频再单独流式播放。
 - **你的配合提示**：左侧动图里真正的 HDFS 视频会直接在 PPT 页面中流畅播放！
@@ -378,9 +378,9 @@ MySQL stores only media references while HDFS serves every byte. With local fall
 - **关键术语速解**：**gibibytes（GiB）**：按 1024 进制计算的容量单位（`15.57 GiB ≈ 16.72 GB`），和 HDFS 监控界面的单位完全对齐。
 - **关键术语速解**：**HTTP 206**：字节范围分段传输协议——普通 `HTTP 200` 必须从头下完才能拖进度条，`HTTP 206` 只按播放位置发一小段字节，支持秒开和随意快进拖动。
 
-### 04:53–05:29   10. Real Outage Auto-Failover in 2.21 Seconds（真实容器宕机 2.21 秒自动恢复与 1.19 秒 GTID 安全回切）
+### 03:52–04:23   10. Real Outage Auto-Failover in 2.21 Seconds（真实容器宕机 2.21 秒自动恢复与 1.19 秒 GTID 安全回切）
 
-To test real fault tolerance, we stopped the DBMS1 container on host one during active reads. After two missed heartbeats at 1.54 seconds, the coordinator checked XA RECOVER on the standby, promoted it on host two in 25 milliseconds, and resumed verified reads of 5,957 Beijing users in 2.21 seconds. GTID-subset failback took 1.19 seconds. Because async GTID avoids commit-path RTT, abrupt crashes still risk recent writes; our video separately shows a simulated promotion.
+To test real failover, we stopped the DBMS1 container during active reads. After two missed heartbeats at 1.54 seconds, the coordinator ran XA RECOVER, promoted the host-two standby in 25 milliseconds, and resumed reading 5,957 Beijing users in 2.21 seconds; GTID-subset failback took 1.19 seconds. Async GTID avoids commit-path RTT but risks abrupt-crash writes, and our video shows a separate simulated promotion.
 
 - **本页大意与衔接**：【Pablo 部分】这一页讲高可用容错。为了做真实测试，我们直接用 `docker stop` 强行杀掉了主机一的 DBMS1 容器。从第一次心跳失联算起经过 1.54 秒确认失联，协调器先在备库跑 `XA RECOVER` 确认没有卡在半路的准备态事务，再用 25 毫秒把主机二的热备库升为主库，从客户端首次读失败到成功读回全部 5,957 位北京用户一共只花了 2.21 秒；主库重启后先经 `GTID_SUBSET` 校验无历史分叉、再追平备库新事务，1.19 秒安全回切。同时坦诚交代异步 GTID 避免了每次提交的跨机网络往返，并区分真实停机实验与视频里的界面模拟升主。
 - **你的配合提示**：左侧动图展示备库升主、监控翻紫并在备库直接写入新用户的真实画面。
@@ -388,9 +388,9 @@ To test real fault tolerance, we stopped the DBMS1 container on host one during 
 - **关键术语速解**：**GTID_SUBSET & 回切追平**：假设老主库断电前多交了一笔未同步的 `AAA:101`，而备库顶班写了 `BBB:1-3`，这就叫**历史分叉**；回切第一步先用 `GTID_SUBSET(旧主库, 备库)` 查清绝无分叉（分叉就中止），第二步再用 `WAIT_FOR_EXECUTED_GTID_SET` 等待老主库 100% 追平 `BBB:1-3`。
 - **关键术语速解**：**commit-path RTT**：每次提交路径上必须等待的跨机网络往返时间（Round-Trip Time）；异步 GTID 不在提交路径上等对端回信，所以日常写入更快，但极端断电时存在丢最新几毫秒提交的风险。
 
-### 05:29–06:05   11. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration（XA 原子弹性扩缩容（11,022 行）与跨主机用户记录在线迁移）
+### 04:23–04:54   11. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration（XA 原子弹性扩缩容（11,022 行）与跨主机用户记录在线迁移）
 
-Finally, we support elastic scaling and cross-host migration under OperationGate and XA. Joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. After a coordinator restart, SQLite restores the three-node layout and still counts ten thousand articles; draining DBMS3 takes one second. Separately, updating a user's region atomically migrates that user and their reads across hosts in 49 milliseconds. Now let's watch the live demo—Liam will start us off.
+Under OperationGate and XA, joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. After coordinator restart, SQLite restores three-node routing with exact ten-thousand article counts, and draining takes one second. Separately, updating user region migrates that user and their reads across hosts in 49 milliseconds. Now let's watch the live demo—Liam will start us off.
 
 - **本页大意与衔接**：【Pablo 部分】最后一页技术页讲弹性扩缩容和跨机迁移。加入 DBMS3 会把科技文章、科技 Be-Read 以及周/月榜这 4 个分片共 11,022 行在 901 毫秒内原子搬过去，并做目标端整行回读核验；重启协调器后靠 SQLite 持久化目录依然精准返回 10,000 篇文章；优雅排空下线 DBMS3 回迁耗时约 1 秒。另外，把某位用户的地区从北京改成香港，系统用 49 毫秒通过 XA 2PC 把用户本人和他的全部阅读记录真正跨物理主机从 `qjh000` 搬到 `qjh002`。最后 Pablo 会点名交给你开启第 12 页的完整演示视频！
 - **你的配合提示**：听到 Pablo 说 “Now let's watch the live demo—Liam will start us off.” 时，准备好切到第 12 页点击视频播放，开启你的 73 秒视频解说！

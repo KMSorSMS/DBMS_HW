@@ -19,16 +19,16 @@ META = {
     "date_en": "29 December 2026",
     "date_zh": "2026 年 12 月 29 日",
     "budget_en": (
-        "Nine-minute defense plan (~8 min 45 sec total, leaving 15 s buffer under the 9:00 cap). "
-        "Liam covers Slides 1–6 (3:00), Pablo covers Slides 7–11 (3:05), then we launch the 2:27 silent English recording on Slide 12: "
+        "Eight-minute defense plan (~7 min 36 sec target, leaving 2+ minutes for professor Q&A inside a 10-minute slot). "
+        "Liam covers Slides 1–6 (2:18), Pablo covers Slides 7–11 (2:36), then we launch the 2:27 silent English recording on Slide 12: "
         "Liam narrates 00:00–01:13 (73 s) and Pablo narrates 01:13–02:27 (74 s). "
-        "Total speaking time is balanced 50/50 (Liam 4:13, Pablo 4:19)."
+        "Total speaking time stays balanced ~50/50 (Liam 3:31, Pablo 3:50)."
     ),
     "budget_zh": (
-        "9 分钟双人联合答辩方案（实测约 8 分 45 秒，预留 15 秒缓冲，严格不超过 9 分钟）。"
-        "Liam 主讲第 1–6 页（3 分 00 秒），Pablo 主讲第 7–11 页（3 分 05 秒），随后在第 12 页播放 2 分 27 秒无声英文演示视频："
+        "8 分钟双人联合答辩方案（实测约 7 分 36 秒，在 10 分钟总时长内稳留 2 分钟以上给老师 Q&A）。"
+        "Liam 主讲第 1–6 页（2 分 18 秒），Pablo 主讲第 7–11 页（2 分 36 秒），随后在第 12 页播放 2 分 27 秒无声英文演示视频："
         "Liam 解说 00:00–01:13（73 秒），Pablo 接手解说 01:13–02:27（74 秒）。"
-        "两人发言时长近乎 50/50 均分（Liam 4 分 13 秒，Pablo 4 分 19 秒）。以下英文讲稿与两版 PPT 演讲者备注完全一致。"
+        "两人发言时长保持近 50/50 均分（Liam 3 分 31 秒，Pablo 3 分 50 秒）。以下英文讲稿与两版 PPT 演讲者备注完全一致。"
     ),
 }
 
@@ -39,8 +39,8 @@ MAIN_SLIDES = [
         "num": 1,
         "theme": "dark",
         "speaker": "Liam",
-        "time": "00:00–00:20",
-        "dur_s": 20,
+        "time": "00:00–00:15",
+        "dur_s": 15,
         "kicker_en": "DISTRIBUTED DATABASE SYSTEMS · FINAL DEFENSE",
         "kicker_zh": "分布式数据库系统 · 课程大作业答辩",
         "badge_en": "INTRO",
@@ -51,19 +51,19 @@ MAIN_SLIDES = [
         "subtitle_zh": "双机容器化 DDBMS · 查询优化、MySQL XA 2PC 事务与跨主机高可用",
         "spoken": (
             "Hello everyone. I'm Liam, and this is Pablo. "
-            "We built a two-host distributed database for cross-region article readership. "
-            "I will cover our architecture, sharding, bulk load, and monitor, "
-            "and Pablo will cover query optimization, XA transactions, media, failover, and scaling."
+            "We built a two-host distributed database for article readership. "
+            "I'll cover architecture and data layout; "
+            "Pablo will cover optimization, transactions, and resilience."
         ),
-        "cue_zh": "开场自我介绍与分工预告（约 18 秒，放慢语速、清晰自然）。",
+        "cue_zh": "开场自我介绍与分工预告（约 15 秒，放慢语速、清晰自然）。",
         "sources": "Team roster (Ziwei Yuan 2026310771, Pablo Biedma 2026380020); report/report_and_manual.pdf.",
     },
     {
         "num": 2,
         "theme": "light",
         "speaker": "Liam",
-        "time": "00:20–00:50",
-        "dur_s": 30,
+        "time": "00:15–00:37",
+        "dur_s": 22,
         "kicker_en": "01 · PROBLEM & DATAPATH SEPARATION",
         "kicker_zh": "01 · 业务场景与数据面分离",
         "badge_en": "OVERVIEW",
@@ -73,12 +73,11 @@ MAIN_SLIDES = [
         "subtitle_en": "A single reader interaction spans regional user shards, category-sharded articles, and multi-gigabyte media.",
         "subtitle_zh": "北京读者打开科技文章时，请求同时跨越地域分片、类别分片与大容量非结构化媒体存储。",
         "spoken": (
-            "Let's start with a simple example. "
-            "A Beijing reader opens a technology article with text, images, and video. "
-            "Our coordinator routes this request along three paths. "
-            "First, the user and read record stay together on DBMS1 for fast local joins. "
-            "Second, technology articles stay on DBMS2 as one copy. "
-            "Third, heavy media stays outside MySQL and streams from HDFS."
+            "Consider a Beijing reader opening a technology article with text, images, and video. "
+            "Our coordinator splits this into three paths: "
+            "user and read stay together on DBMS1 for local joins, "
+            "technology metadata lives on DBMS2, "
+            "and heavy media streams directly from HDFS."
         ),
         "cue_zh": "手势依次指向右侧三个蓝色/青色/琥珀色卡片，强调「人+读同地、大媒体不进 MySQL」。",
         "sources": "Course specification Figure 1; coordinator/query_engine.py; coordinator/hdfs_client.py.",
@@ -87,8 +86,8 @@ MAIN_SLIDES = [
         "num": 3,
         "theme": "dark",
         "speaker": "Liam",
-        "time": "00:50–01:24",
-        "dur_s": 34,
+        "time": "00:37–01:05",
+        "dur_s": 28,
         "kicker_en": "02 · TWO-HOST CONTAINER ARCHITECTURE",
         "kicker_zh": "02 · 双物理机容器化集群架构",
         "badge_en": "F1 · F5",
@@ -98,12 +97,10 @@ MAIN_SLIDES = [
         "subtitle_en": "Ten Docker containers across qjh000 (DC1) and qjh002 (DC2) linked over the lab LAN with cross-host redundancy.",
         "subtitle_zh": "十个容器分布于 qjh000（DC1）与 qjh002（DC2），通过局域网实现跨机互备与双副本存储。",
         "spoken": (
-            "Here is our live deployment across two Linux servers, qjh000 and qjh002. "
-            "On host one, our coordinator parses SQL with sqlglot, stores the 11-fragment catalog in SQLite, "
-            "and caches repeated reads in Redis 7. "
-            "Each host runs one MySQL 8 primary and a cross-host GTID hot standby for the other primary, "
-            "plus DBMS3 on host two for scaling. "
-            "Below, two HDFS DataNodes replicate every media block across both hosts."
+            "Across two Linux servers, qjh000 and qjh002, our host-one coordinator parses SQL with sqlglot, "
+            "persists the 11-fragment catalog in SQLite, and caches reads in Redis 7. "
+            "Each host pairs a MySQL 8 primary with the other's cross-host GTID hot standby, "
+            "plus DBMS3 for scaling. Below, two HDFS DataNodes store every media block twice."
         ),
         "cue_zh": "从左上协调器 → 中间双向交叉热备箭头 → 底部双机 HDFS 数据节点，依次带过。",
         "sources": "docker/docker-compose.dc1.yml; docker/docker-compose.dc2.yml; report/verified_revision_results.json.",
@@ -112,8 +109,8 @@ MAIN_SLIDES = [
         "num": 4,
         "theme": "light",
         "speaker": "Liam",
-        "time": "01:24–02:00",
-        "dur_s": 36,
+        "time": "01:05–01:34",
+        "dur_s": 29,
         "kicker_en": "03 · FIVE-TABLE FRAGMENTATION & REPLICATION",
         "kicker_zh": "03 · 五张关系表的分片与副本规则",
         "badge_en": "CORE F1",
@@ -123,12 +120,11 @@ MAIN_SLIDES = [
         "subtitle_en": "Derived co-location keeps User ⋈ Read local, while dual Science replicas unlock local 3-way joins on both hosts.",
         "subtitle_zh": "派生同地分片让用户与阅读本地连接，科学类双副本让两台主机都能本地完成三表连接。",
         "spoken": (
-            "This diagram shows all five course placement rules. "
-            "At the top, User is split by region, and Read follows User so every reader's records stay on the same node. "
-            "In the middle, science articles and Be-Read statistics are replicated on both DBMS1 and DBMS2, "
-            "while technology stays on DBMS2. "
-            "At the bottom, Popular-Rank puts daily rankings on DBMS1 and weekly or monthly on DBMS2. "
-            "Replicating science lets both sites join locally."
+            "Here are all five placement rules. "
+            "User splits by region, and Read follows User so each reader's history stays local. "
+            "Science articles and Be-Read are replicated on both DBMS1 and DBMS2, while technology stays on DBMS2. "
+            "Popular-Rank places daily on DBMS1 and weekly or monthly on DBMS2. "
+            "Replicating science lets both sites run three-way joins locally."
         ),
         "cue_zh": "按上（User+Read 派生同地）→ 中（绿色双副本桥梁 Science）→ 下（日/周月榜）三层讲解。",
         "sources": "Course specification Table 1; coordinator/catalog.py (11 fragments).",
@@ -137,8 +133,8 @@ MAIN_SLIDES = [
         "num": 5,
         "theme": "light",
         "speaker": "Liam",
-        "time": "02:00–02:28",
-        "dur_s": 28,
+        "time": "01:34–01:55",
+        "dur_s": 21,
         "kicker_en": "04 · PARALLEL BULK LOAD & DATA INTEGRITY",
         "kicker_zh": "04 · 并行批量导入与一致性校验",
         "badge_en": "CORE F1",
@@ -148,9 +144,8 @@ MAIN_SLIDES = [
         "subtitle_en": "Parallel LOAD DATA partitions Seed 42 records cleanly, verified by cross-site join and replica-deduplicated counts.",
         "subtitle_zh": "并行 LOAD DATA 精准写入 Seed 42 全量记录，经跨节点连接与去重计数严格校验。",
         "spoken": (
-            "For bulk loading, parallel LOAD DATA ingests 1.02 million structured rows in 18.22 seconds. "
-            "Beijing receives 5,957 users and 565,705 reads, and Hong Kong holds the rest. "
-            "We verify integrity immediately: joining User and Read returns exactly one million rows, "
+            "Parallel LOAD DATA ingests 1.02 million rows in 18.22 seconds across both hosts. "
+            "Immediately after loading, joining User and Read returns exactly one million rows, "
             "and counting Article returns ten thousand logical rows—not 14,500 physical rows—even with pruning off."
         ),
         "cue_zh": "强调顶部三个数字卡片（18.22 s、1,000,000、10,000），点出 14,500 物理行去重为 10,000 逻辑行。",
@@ -160,8 +155,8 @@ MAIN_SLIDES = [
         "num": 6,
         "theme": "dark",
         "speaker": "Liam",
-        "time": "02:28–03:00",
-        "dur_s": 32,
+        "time": "01:55–02:18",
+        "dur_s": 23,
         "kicker_en": "05 · LIVE TELEMETRY & CLUSTER MONITORING",
         "kicker_zh": "05 · 全集群实时状态与分片拓扑监控",
         "badge_en": "CORE F5",
@@ -171,10 +166,9 @@ MAIN_SLIDES = [
         "subtitle_en": "Live Web Console snapshot from qjh000 and qjh002 verifying 0s GTID lag, fragment ownership, and 100% HDFS blocks.",
         "subtitle_zh": "双物理机控制台实拍：实时呈现主备零延迟同步、SQLite 分片目录及 30,496 块全量媒体副本。",
         "spoken": (
-            "Our live Web Console tracks the whole cluster on one screen. "
-            "The top table shows all five MySQL nodes, matching standby row counts, zero-second GTID lag, and an idle DBMS3 ready to join. "
-            "Below it sit our 11-fragment catalog and both HDFS DataNodes at 30,496 blocks. "
-            "Next, Pablo will show how we speed up queries, keep replicas atomic, serve media, and handle failures and scaling."
+            "Our live Web Console verifies all five MySQL nodes at zero-second GTID lag, "
+            "our 11-fragment catalog, and both HDFS DataNodes at 30,496 blocks. "
+            "Next, Pablo will cover query optimization, XA transactions, verified HDFS media, real failover, and elastic scaling."
         ),
         "cue_zh": "最后一句同时引出第 7 页（查询加速）与第 8–11 页（XA 原子性、HDFS 媒体、容错与扩容），微笑交棒给 Pablo！",
         "sources": "Live Web Console capture (report/figures/ui/ui_01_monitor.png); coordinator/monitor.py.",
@@ -183,8 +177,8 @@ MAIN_SLIDES = [
         "num": 7,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "03:00–03:40",
-        "dur_s": 40,
+        "time": "02:18–02:51",
+        "dur_s": 33,
         "kicker_en": "06 · QUERY OPTIMIZER, REDIS CACHE & PAIRED Q4",
         "kicker_zh": "06 · 查询优化器、Redis 缓存与 Q4 公平对照",
         "badge_en": "CORE F2",
@@ -194,11 +188,10 @@ MAIN_SLIDES = [
         "subtitle_en": "sqlglot AST pruning, co-located pushdown, weighted two-phase aggregation, and O(1) Redis table-version caching.",
         "subtitle_zh": "sqlglot 语法树裁剪、同地连接下推、加权两阶段聚合与 O(1) 表版本号 Redis 缓存。",
         "spoken": (
-            "Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication, weighted two-phase aggregation, and local join pushdown. "
-            "On Q4, ten alternating pairs with Redis off verified identical top-20 rows. "
-            "Because 4,500 science articles exceed our 1,000-ID semijoin cap, the hybrid plan pushes User-Read locally and hash-joins in Python in 7.4 seconds. "
-            "Pushing the full three-way join sends at most 20 rows per site—7.2 milliseconds, over a thousand times faster. "
-            "Our O(1) table-version Redis cache lifts peak throughput to 721.9 QPS."
+            "Thanks Liam. Our sqlglot optimizer adds pruning, deduplication, two-phase aggregation, and local join pushdown. "
+            "On Q4—ten alternating pairs with Redis off verifying identical top-20 rows—4,500 science articles exceed our 1,000-ID semijoin cap, "
+            "so the hybrid plan hash-joins in Python in 7.4 seconds. "
+            "Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,030× faster—and O(1) table-version Redis caching reaches 721.9 QPS."
         ),
         "cue_zh": "强调公平对照（关闭 Redis、交替 10 轮、严格 Top-20 一致）与 4,500 > 1,000 阈值解释，再点出 Redis 721.9 QPS。",
         "sources": "report/verified_revision_results.json (paired_q4_benchmark: 7,404.08 vs 7.18 ms = 1,030.7×; post-PR2 Dec 23 re-check: 7,259.62 vs 7.05 ms = 1,029.4×); report/benchmark_results.json (721.9 QPS).",
@@ -207,8 +200,8 @@ MAIN_SLIDES = [
         "num": 8,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "03:40–04:18",
-        "dur_s": 38,
+        "time": "02:51–03:23",
+        "dur_s": 32,
         "kicker_en": "07 · MYSQL XA 2PC & BE-READ CONSISTENCY",
         "kicker_zh": "07 · MySQL XA 两阶段提交与 Be-Read 强一致",
         "badge_en": "CORE F2 · F3",
@@ -218,12 +211,11 @@ MAIN_SLIDES = [
         "subtitle_en": "OperationGate, SQLite journaling (synchronous=FULL), and strict InnoDB/binlog durability synchronize replicated writes and Be-Read.",
         "subtitle_zh": "操作门序列化、SQLite 持久化日志（synchronous=FULL）与双 1 落盘，保障跨站点文章、阅读与 Be-Read 统计原子更新。",
         "spoken": (
-            "Fast local joins require synchronized science copies. "
-            "For any two-site write—like a science article or a read updating dual Be-Read rows—the coordinator acquires OperationGate, "
+            "To keep science replicas synchronized, any two-site write acquires OperationGate, "
             "writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. "
-            "One durable SQLite decision gates XA COMMIT, and recovery checks server UUIDs and receipts. "
-            "Single-site inserts take 17 milliseconds, dual-site reads with Be-Read updates take 44 milliseconds, "
-            "and a full XA Be-Read rebuild finishes in 2.34 seconds."
+            "One durable SQLite decision gates XA COMMIT, with recovery checking server UUIDs and receipts. "
+            "Under full durability, single-site inserts take 17 milliseconds, dual-site reads updating Be-Read take 44 milliseconds, "
+            "and a full XA Be-Read rebuild takes 2.34 seconds."
         ),
         "cue_zh": "沿左侧 XA 2PC 协议流程（Gate → Phase 1 Prepare → SQLite 决策点 → Phase 2 Commit）配合右侧四项双 1 延迟指标讲解。",
         "sources": "coordinator/transactions.py; coordinator/analytics.py; report/verified_revision_results.json (xa_timings).",
@@ -232,8 +224,8 @@ MAIN_SLIDES = [
         "num": 9,
         "theme": "dark",
         "speaker": "Pablo",
-        "time": "04:18–04:53",
-        "dur_s": 35,
+        "time": "03:23–03:52",
+        "dur_s": 29,
         "kicker_en": "08 · 100% HDFS AUDIT & TOP-5 POPULAR MEDIA",
         "kicker_zh": "08 · 全量 HDFS 校验与 Top-5 热门图文视频流",
         "badge_en": "CORE F1 · F4",
@@ -243,10 +235,10 @@ MAIN_SLIDES = [
         "subtitle_en": "Strict WebHDFS delivery (zero local fallback) paired with temporal-sharded Popular-Rank joins and HTTP 206 video.",
         "subtitle_zh": "禁用本地回退严格走 WebHDFS 跨机双副本，结合时间粒度分片榜单与 HTTP 206 无损视频流。",
         "spoken": (
-            "MySQL stores only media references while HDFS serves every byte. "
-            "With local fallback off, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: "
-            "15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. "
-            "Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, returning results and text previews in 17 to 32 milliseconds cold, or under 0.4 cached, while images and HTTP 206 video stream separately."
+            "With local fallback off, our WebHDFS SHA-256 audit verified all 30,496 HDFS files—"
+            "15.6 gibibytes logical, 31.5 physical at RF 2, zero missing blocks. "
+            "Top-5 routes daily to DBMS1 and weekly or monthly to DBMS2, returning query results and previews "
+            "in 17 to 32 milliseconds cold—under 0.4 cached—with images and HTTP 206 video streamed separately."
         ),
         "cue_zh": "左侧讲 30,496/30,496 校验与 RF=2 双机占用；右侧讲 F4 日/周月路由、17–32 ms 为查询与正文预览耗时，图片与 HTTP 206 视频单独流式传输。",
         "sources": "report/verified_revision_results.json (hdfs_manifest_audit); report/report_and_manual.tex (F4 Top-5 API query + text previews: 16.6–32.1 ms cold, 0.19–0.36 ms cached; images & HTTP 206 video streamed separately).",
@@ -255,8 +247,8 @@ MAIN_SLIDES = [
         "num": 10,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "04:53–05:29",
-        "dur_s": 36,
+        "time": "03:52–04:23",
+        "dur_s": 31,
         "kicker_en": "09 · CROSS-HOST GTID HIGH AVAILABILITY",
         "kicker_zh": "09 · 跨物理机 GTID 热备自动故障切换",
         "badge_en": "BONUS A1",
@@ -266,11 +258,11 @@ MAIN_SLIDES = [
         "subtitle_en": "Independently stopping ddb-dbms1 on qjh000 triggers heartbeat detection, XA RECOVER check, and standby cutover on qjh002.",
         "subtitle_zh": "真实停止 qjh000 主库容器后，经心跳探测与 XA RECOVER 检查自动升主，并在主库恢复后校验 GTID 回切。",
         "spoken": (
-            "To test real fault tolerance, we stopped the DBMS1 container on host one during active reads. "
-            "After two missed heartbeats at 1.54 seconds, the coordinator checked XA RECOVER on the standby, promoted it on host two in 25 milliseconds, "
-            "and resumed verified reads of 5,957 Beijing users in 2.21 seconds. "
+            "To test real failover, we stopped the DBMS1 container during active reads. "
+            "After two missed heartbeats at 1.54 seconds, the coordinator ran XA RECOVER, "
+            "promoted the host-two standby in 25 milliseconds, and resumed reading 5,957 Beijing users in 2.21 seconds; "
             "GTID-subset failback took 1.19 seconds. "
-            "Because async GTID avoids commit-path RTT, abrupt crashes still risk recent writes; our video separately shows a simulated promotion."
+            "Async GTID avoids commit-path RTT but risks abrupt-crash writes, and our video shows a separate simulated promotion."
         ),
         "cue_zh": "语气自信客观：先给真实宕机 2.21 s / 24.83 ms / 1.19 s 时间线，再坦诚点出异步 GTID 权衡与视频模拟切换的区别。",
         "sources": "report/verified_revision_results.json (real_outage_docker_stop_dbms1: 1,536.26 ms detect, 24.83 ms promo, 2,206.24 ms total, 1,185.7 ms failback); scripts/observe_ha.py.",
@@ -279,8 +271,8 @@ MAIN_SLIDES = [
         "num": 11,
         "theme": "light",
         "speaker": "Pablo",
-        "time": "05:29–06:05",
-        "dur_s": 36,
+        "time": "04:23–04:54",
+        "dur_s": 31,
         "kicker_en": "10 · ELASTIC SCALING & CROSS-DC MIGRATION",
         "kicker_zh": "10 · 弹性扩缩容与跨数据中心在线迁移",
         "badge_en": "BONUS A2–A4",
@@ -290,10 +282,10 @@ MAIN_SLIDES = [
         "subtitle_en": "Fragment-level XA scale-out/drain with persistent SQLite routing, plus true cross-host User + Read tuple migration.",
         "subtitle_zh": "分片级 XA 扩容/优雅下线配合 SQLite 目录持久化，以及真正的跨物理机（DC1→DC2）用户+阅读原子迁移。",
         "spoken": (
-            "Finally, we support elastic scaling and cross-host migration under OperationGate and XA. "
-            "Joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. "
-            "After a coordinator restart, SQLite restores the three-node layout and still counts ten thousand articles; draining DBMS3 takes one second. "
-            "Separately, updating a user's region atomically migrates that user and their reads across hosts in 49 milliseconds. "
+            "Under OperationGate and XA, joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—"
+            "in 901 milliseconds with read-back checks. "
+            "After coordinator restart, SQLite restores three-node routing with exact ten-thousand article counts, and draining takes one second. "
+            "Separately, updating user region migrates that user and their reads across hosts in 49 milliseconds. "
             "Now let's watch the live demo—Liam will start us off."
         ),
         "cue_zh": "上半讲 +DBMS3/重启验证/-DBMS3，下半讲真正的跨机迁移（qjh000→qjh002，49.0 ms），最后自然引出第 12 页视频！",
@@ -630,11 +622,13 @@ if __name__ == "__main__":
         return int(m) * 60 + int(s)
 
     liam_main = sum(len(s["spoken"].split()) for s in MAIN_SLIDES if s["speaker"] == "Liam")
+    liam_dur = sum(s["dur_s"] for s in MAIN_SLIDES if s["speaker"] == "Liam")
     pablo_main = sum(len(s["spoken"].split()) for s in MAIN_SLIDES if s["speaker"] == "Pablo")
+    pablo_dur = sum(s["dur_s"] for s in MAIN_SLIDES if s["speaker"] == "Pablo")
     liam_demo = sum(len(c["spoken"].split()) for c in DEMO_CUES if c["speaker"] == "Liam")
     pablo_demo = sum(len(c["spoken"].split()) for c in DEMO_CUES if c["speaker"] == "Pablo")
-    print(f"Liam  Main (Slides 1-6, 180s): {liam_main} words ({liam_main/3.0:.1f} WPM)")
-    print(f"Pablo Main (Slides 7-11, 185s): {pablo_main} words ({pablo_main/(185/60):.1f} WPM)")
+    print(f"Liam  Main (Slides 1-6, {liam_dur}s): {liam_main} words ({liam_main/(liam_dur/60):.1f} WPM)")
+    print(f"Pablo Main (Slides 7-11, {pablo_dur}s): {pablo_main} words ({pablo_main/(pablo_dur/60):.1f} WPM)")
     print(f"Liam  Demo (00:00-01:13, 73s): {liam_demo} words ({liam_demo/(73/60):.1f} WPM)")
     print(f"Pablo Demo (01:13-02:27, 74s): {pablo_demo} words ({pablo_demo/(74/60):.1f} WPM)")
     print("\n--- Per-Slide Main Talk WPM ---")

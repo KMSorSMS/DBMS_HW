@@ -571,11 +571,11 @@ def write_guides_and_pdfs():
             lines.append("")
             lines.append("| Segment | Speaker | Clock | Duration |")
             lines.append("|---|---|---|---|")
-            lines.append("| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–03:00 | 3m 00s |")
-            lines.append("| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 03:00–06:05 | 3m 05s |")
+            lines.append("| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–02:18 | 2m 18s |")
+            lines.append("| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 02:18–04:54 | 2m 36s |")
             lines.append("| Slide 12 Full Demo Part 1 (Monitor, SQL, Be-Read, Daily Top-5 + Video) | Ziwei Yuan (Liam) | Video 00:00–01:13 | 1m 13s |")
             lines.append("| Slide 12 Full Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3) | Pablo Biedma | Video 01:13–02:27 | 1m 14s |")
-            lines.append("| **Total (including ~15 s slide/video transition buffer)** | **50/50 Split** | **~08:45** | **≤ 9:00** |")
+            lines.append("| **Total (including ~15 s slide/video transition buffer)** | **~50/50 Split** | **~07:36** | **≤ 8:00 (+2m Q&A)** |")
             lines.append("")
         else:
             lines.append(f"# {dc.META['title_zh']} — 9 分钟联合答辩指南")
@@ -595,7 +595,7 @@ def write_guides_and_pdfs():
             lines.append("| **合计（含约 15 秒切页与启动视频缓冲）** | **50/50 均分** | **约 08:45** | **严格 ≤ 9:00** |")
             lines.append("")
 
-        lines.append(tr(lang, "## Liam   /   Main Talk (Slides 1–6 · 00:00–03:00)", "## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–03:00）"))
+        lines.append(tr(lang, "## Liam   /   Main Talk (Slides 1–6 · 00:00–02:18)", "## Liam   /   上半场主讲稿（Slides 1–6 · 00:00–02:18）"))
         lines.append("")
         lines.append(tr(lang, "Begin on Slide 1. At the end of Slide 6, hand over smoothly to Pablo and advance to Slide 7.", "从第 1 页开始；第 6 页讲完自然交棒给 Pablo 并翻到第 7 页。"))
         lines.append("")
@@ -616,7 +616,7 @@ def write_guides_and_pdfs():
             lines.append(f"**{c['ts']}** *[{trig}]*  {c['spoken']}")
             lines.append("")
 
-        lines.append(tr(lang, "## Pablo   /   Main Talk (Slides 7–11 · 03:00–06:05)", "## Pablo   /   下半场主讲稿（Slides 7–11 · 03:00–06:05）"))
+        lines.append(tr(lang, "## Pablo   /   Main Talk (Slides 7–11 · 02:18–04:54)", "## Pablo   /   下半场主讲稿（Slides 7–11 · 02:18–04:54）"))
         lines.append("")
         lines.append(tr(lang, "Take over on Slide 7. After Slide 11, advance to Slide 12, click the embedded video, and let Liam start the demo narration.", "从第 7 页接手；第 11 页讲完切到第 12 页点击视频，交由 Liam 开启演示解说。"))
         lines.append("")
@@ -683,7 +683,7 @@ def render_speaker_pdf(speaker: str, out_pdf: Path, tmp_dir: Path):
     accent_bg = "#EFF6FF" if is_liam else "#E6F5F3"
     main_slides = dc.MAIN_SLIDES[:6] if is_liam else dc.MAIN_SLIDES[6:]
     demo_cues = [c for c in dc.DEMO_CUES if c["speaker"] == speaker]
-    main_span = "Slides 1–6 · 00:00–03:00 (3m 00s)" if is_liam else "Slides 7–11 · 03:00–06:05 (3m 05s)"
+    main_span = "Slides 1–6 · 00:00–02:18 (2m 18s)" if is_liam else "Slides 7–11 · 02:18–04:54 (2m 36s)"
     demo_span = "Slide 12 Video · 00:00–01:13 (1m 13s)" if is_liam else "Slide 12 Video · 01:13–02:27 (1m 14s)"
     handoff_main = (
         "HANDOFF AFTER SLIDE 6 → Advance to Slide 7 and pass cleanly to Pablo."
@@ -733,7 +733,7 @@ def render_speaker_pdf(speaker: str, out_pdf: Path, tmp_dir: Path):
     .cheat strong {{ color: #0B1C34; }}
     </style></head><body>
       <div class="hdr"><div><h1>Stage Script — {html_lib.escape(speaker)}</h1>
-      <div class="sub">{html_lib.escape(full_name)} · DDBS Final Defense (29 Dec 2026 · 9-Min Plan)</div></div>
+      <div class="sub">{html_lib.escape(full_name)} · DDBS Final Defense (29 Dec 2026 · 8-Min Plan)</div></div>
       <div class="badge">{html_lib.escape(main_span)}</div></div>
       <div class="sec">Part 1 · Main Slides ({html_lib.escape(main_span)})</div>
       {"".join(slide_blocks)}
@@ -807,12 +807,12 @@ def render_guide_pdf(lang: str, out_pdf: Path, tmp_dir: Path):
       <div class="hero"><h1>{html_lib.escape(title)}</h1>
       <div class="meta">Ziwei Yuan (Liam) 2026310771 · Pablo Biedma 2026380020 · 29 December 2026</div>
       <div class="intro">{html_lib.escape(intro)}</div></div>
-      <h2>{tr(lang, 'Liam — Main Talk (Slides 1–6 · 00:00–03:00)', 'Liam — 上半场主讲稿（Slides 1–6 · 00:00–03:00）')}</h2>
+      <h2>{tr(lang, 'Liam — Main Talk (Slides 1–6 · 00:00–02:18)', 'Liam — 上半场主讲稿（Slides 1–6 · 00:00–02:18）')}</h2>
       {slide_list(dc.MAIN_SLIDES[:6])}
       <h2>{tr(lang, 'Liam — Demo Narration (Slide 12 · Video 00:00–01:13)', 'Liam — 视频上半场解说（Slide 12 · 00:00–01:13）')}</h2>
       {demo_list('Liam')}
       <div class="pb"></div>
-      <h2>{tr(lang, 'Pablo — Main Talk (Slides 7–11 · 03:00–06:05)', 'Pablo — 下半场主讲稿（Slides 7–11 · 03:00–06:05）')}</h2>
+      <h2>{tr(lang, 'Pablo — Main Talk (Slides 7–11 · 02:18–04:54)', 'Pablo — 下半场主讲稿（Slides 7–11 · 02:18–04:54）')}</h2>
       {slide_list(dc.MAIN_SLIDES[6:])}
       <h2>{tr(lang, 'Pablo — Demo Narration (Slide 12 · Video 01:13–02:27)', 'Pablo — 视频下半场解说（Slide 12 · 01:13–02:27）')}</h2>
       {demo_list('Pablo')}

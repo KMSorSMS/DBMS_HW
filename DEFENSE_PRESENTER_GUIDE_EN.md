@@ -2,45 +2,45 @@
 
 Ziwei Yuan (Liam) 2026310771  /  Pablo Biedma 2026380020  /  29 December 2026
 
-Nine-minute defense plan (~8 min 45 sec total, leaving 15 s buffer under the 9:00 cap). Liam covers Slides 1–6 (3:00), Pablo covers Slides 7–11 (3:05), then we launch the 2:27 silent English recording on Slide 12: Liam narrates 00:00–01:13 (73 s) and Pablo narrates 01:13–02:27 (74 s). Total speaking time is balanced 50/50 (Liam 4:13, Pablo 4:19).
+Eight-minute defense plan (~7 min 36 sec target, leaving 2+ minutes for professor Q&A inside a 10-minute slot). Liam covers Slides 1–6 (2:18), Pablo covers Slides 7–11 (2:36), then we launch the 2:27 silent English recording on Slide 12: Liam narrates 00:00–01:13 (73 s) and Pablo narrates 01:13–02:27 (74 s). Total speaking time stays balanced ~50/50 (Liam 3:31, Pablo 3:50).
 
 Slides 6–11 embed auto-looping live demo GIFs directly beside each mechanism diagram. Slide 12 holds the full 02:27 silent recording (click in PowerPoint Slide Show; backup: [demo_walkthrough_en.mp4](demo_walkthrough_en.mp4)).
 
 | Segment | Speaker | Clock | Duration |
 |---|---|---|---|
-| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–03:00 | 3m 00s |
-| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 03:00–06:05 | 3m 05s |
+| Slides 1–6 (Overview, Architecture, Sharding, Bulk Load, Live Monitor GIF) | Ziwei Yuan (Liam) | 00:00–02:18 | 2m 18s |
+| Slides 7–11 (Optimizer/Q4, XA 2PC, HDFS/Top-5, HA, Scaling — each w/ Live GIF) | Pablo Biedma | 02:18–04:54 | 2m 36s |
 | Slide 12 Full Demo Part 1 (Monitor, SQL, Be-Read, Daily Top-5 + Video) | Ziwei Yuan (Liam) | Video 00:00–01:13 | 1m 13s |
 | Slide 12 Full Demo Part 2 (Wk/Mo, XA CRUD, Outage, +DBMS3/-DBMS3) | Pablo Biedma | Video 01:13–02:27 | 1m 14s |
-| **Total (including ~15 s slide/video transition buffer)** | **50/50 Split** | **~08:45** | **≤ 9:00** |
+| **Total (including ~15 s slide/video transition buffer)** | **~50/50 Split** | **~07:36** | **≤ 8:00 (+2m Q&A)** |
 
-## Liam   /   Main Talk (Slides 1–6 · 00:00–03:00)
+## Liam   /   Main Talk (Slides 1–6 · 00:00–02:18)
 
 Begin on Slide 1. At the end of Slide 6, hand over smoothly to Pablo and advance to Slide 7.
 
-### 00:00–00:20   1. A Distributed Database for Article Readership
+### 00:00–00:15   1. A Distributed Database for Article Readership
 
-Hello everyone. I'm Liam, and this is Pablo. We built a two-host distributed database for cross-region article readership. I will cover our architecture, sharding, bulk load, and monitor, and Pablo will cover query optimization, XA transactions, media, failover, and scaling.
+Hello everyone. I'm Liam, and this is Pablo. We built a two-host distributed database for article readership. I'll cover architecture and data layout; Pablo will cover optimization, transactions, and resilience.
 
-### 00:20–00:50   2. Where Should a Single Read Event Go?
+### 00:15–00:37   2. Where Should a Single Read Event Go?
 
-Let's start with a simple example. A Beijing reader opens a technology article with text, images, and video. Our coordinator routes this request along three paths. First, the user and read record stay together on DBMS1 for fast local joins. Second, technology articles stay on DBMS2 as one copy. Third, heavy media stays outside MySQL and streams from HDFS.
+Consider a Beijing reader opening a technology article with text, images, and video. Our coordinator splits this into three paths: user and read stay together on DBMS1 for local joins, technology metadata lives on DBMS2, and heavy media streams directly from HDFS.
 
-### 00:50–01:24   3. Two Physical Hosts Share Every Role
+### 00:37–01:05   3. Two Physical Hosts Share Every Role
 
-Here is our live deployment across two Linux servers, qjh000 and qjh002. On host one, our coordinator parses SQL with sqlglot, stores the 11-fragment catalog in SQLite, and caches repeated reads in Redis 7. Each host runs one MySQL 8 primary and a cross-host GTID hot standby for the other primary, plus DBMS3 on host two for scaling. Below, two HDFS DataNodes replicate every media block across both hosts.
+Across two Linux servers, qjh000 and qjh002, our host-one coordinator parses SQL with sqlglot, persists the 11-fragment catalog in SQLite, and caches reads in Redis 7. Each host pairs a MySQL 8 primary with the other's cross-host GTID hot standby, plus DBMS3 for scaling. Below, two HDFS DataNodes store every media block twice.
 
-### 01:24–02:00   4. Where the Five Tables Live Across Both Sites
+### 01:05–01:34   4. Where the Five Tables Live Across Both Sites
 
-This diagram shows all five course placement rules. At the top, User is split by region, and Read follows User so every reader's records stay on the same node. In the middle, science articles and Be-Read statistics are replicated on both DBMS1 and DBMS2, while technology stays on DBMS2. At the bottom, Popular-Rank puts daily rankings on DBMS1 and weekly or monthly on DBMS2. Replicating science lets both sites join locally.
+Here are all five placement rules. User splits by region, and Read follows User so each reader's history stays local. Science articles and Be-Read are replicated on both DBMS1 and DBMS2, while technology stays on DBMS2. Popular-Rank places daily on DBMS1 and weekly or monthly on DBMS2. Replicating science lets both sites run three-way joins locally.
 
-### 02:00–02:28   5. Loading and Verifying 1.02 Million Rows
+### 01:34–01:55   5. Loading and Verifying 1.02 Million Rows
 
-For bulk loading, parallel LOAD DATA ingests 1.02 million structured rows in 18.22 seconds. Beijing receives 5,957 users and 565,705 reads, and Hong Kong holds the rest. We verify integrity immediately: joining User and Read returns exactly one million rows, and counting Article returns ten thousand logical rows—not 14,500 physical rows—even with pruning off.
+Parallel LOAD DATA ingests 1.02 million rows in 18.22 seconds across both hosts. Immediately after loading, joining User and Read returns exactly one million rows, and counting Article returns ten thousand logical rows—not 14,500 physical rows—even with pruning off.
 
-### 02:28–03:00   6. Real-Time Telemetry Across All Five Nodes
+### 01:55–02:18   6. Real-Time Telemetry Across All Five Nodes
 
-Our live Web Console tracks the whole cluster on one screen. The top table shows all five MySQL nodes, matching standby row counts, zero-second GTID lag, and an idle DBMS3 ready to join. Below it sit our 11-fragment catalog and both HDFS DataNodes at 30,496 blocks. Next, Pablo will show how we speed up queries, keep replicas atomic, serve media, and handle failures and scaling.
+Our live Web Console verifies all five MySQL nodes at zero-second GTID lag, our 11-fragment catalog, and both HDFS DataNodes at 30,496 blocks. Next, Pablo will cover query optimization, XA transactions, verified HDFS media, real failover, and elastic scaling.
 
 ## Liam   /   Demo Narration (Slide 12 · Video 00:00–01:13)
 
@@ -64,29 +64,29 @@ Start the video clock at playback. Follow the exact on-screen triggers below and
 
 **01:05** *[Tab 3 live HDFS video begins playing]*  This video streams live from HDFS. Next, Pablo takes over.
 
-## Pablo   /   Main Talk (Slides 7–11 · 03:00–06:05)
+## Pablo   /   Main Talk (Slides 7–11 · 02:18–04:54)
 
 Take over on Slide 7. After Slide 11, advance to Slide 12, click the embedded video, and let Liam start the demo narration.
 
-### 03:00–03:40   7. Local Joins Cut Q4 from 7.40 s to 7.18 ms
+### 02:18–02:51   7. Local Joins Cut Q4 from 7.40 s to 7.18 ms
 
-Thanks Liam. Our sqlglot optimizer applies shard pruning, replica deduplication, weighted two-phase aggregation, and local join pushdown. On Q4, ten alternating pairs with Redis off verified identical top-20 rows. Because 4,500 science articles exceed our 1,000-ID semijoin cap, the hybrid plan pushes User-Read locally and hash-joins in Python in 7.4 seconds. Pushing the full three-way join sends at most 20 rows per site—7.2 milliseconds, over a thousand times faster. Our O(1) table-version Redis cache lifts peak throughput to 721.9 QPS.
+Thanks Liam. Our sqlglot optimizer adds pruning, deduplication, two-phase aggregation, and local join pushdown. On Q4—ten alternating pairs with Redis off verifying identical top-20 rows—4,500 science articles exceed our 1,000-ID semijoin cap, so the hybrid plan hash-joins in Python in 7.4 seconds. Local three-way pushdown ships at most 20 rows per site in 7.2 milliseconds—1,030× faster—and O(1) table-version Redis caching reaches 721.9 QPS.
 
-### 03:40–04:18   8. Keeping Both Sites Atomic with MySQL XA 2PC
+### 02:51–03:23   8. Keeping Both Sites Atomic with MySQL XA 2PC
 
-Fast local joins require synchronized science copies. For any two-site write—like a science article or a read updating dual Be-Read rows—the coordinator acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, and recovery checks server UUIDs and receipts. Single-site inserts take 17 milliseconds, dual-site reads with Be-Read updates take 44 milliseconds, and a full XA Be-Read rebuild finishes in 2.34 seconds.
+To keep science replicas synchronized, any two-site write acquires OperationGate, writes an in-branch receipt, and runs MySQL XA PREPARE under flush-on-commit durability. One durable SQLite decision gates XA COMMIT, with recovery checking server UUIDs and receipts. Under full durability, single-site inserts take 17 milliseconds, dual-site reads updating Be-Read take 44 milliseconds, and a full XA Be-Read rebuild takes 2.34 seconds.
 
-### 04:18–04:53   9. 30,496 Verified HDFS Files & Top-5 Media Streaming
+### 03:23–03:52   9. 30,496 Verified HDFS Files & Top-5 Media Streaming
 
-MySQL stores only media references while HDFS serves every byte. With local fallback off, our WebHDFS SHA-256 audit matched all 30,496 files—10,000 texts, 19,987 images, and 509 videos: 15.6 gibibytes logical and 31.5 gibibytes physical at replication factor two, with zero missing blocks. Top-5 queries route daily to DBMS1 and weekly or monthly to DBMS2, returning results and text previews in 17 to 32 milliseconds cold, or under 0.4 cached, while images and HTTP 206 video stream separately.
+With local fallback off, our WebHDFS SHA-256 audit verified all 30,496 HDFS files—15.6 gibibytes logical, 31.5 physical at RF 2, zero missing blocks. Top-5 routes daily to DBMS1 and weekly or monthly to DBMS2, returning query results and previews in 17 to 32 milliseconds cold—under 0.4 cached—with images and HTTP 206 video streamed separately.
 
-### 04:53–05:29   10. Real Outage Auto-Failover in 2.21 Seconds
+### 03:52–04:23   10. Real Outage Auto-Failover in 2.21 Seconds
 
-To test real fault tolerance, we stopped the DBMS1 container on host one during active reads. After two missed heartbeats at 1.54 seconds, the coordinator checked XA RECOVER on the standby, promoted it on host two in 25 milliseconds, and resumed verified reads of 5,957 Beijing users in 2.21 seconds. GTID-subset failback took 1.19 seconds. Because async GTID avoids commit-path RTT, abrupt crashes still risk recent writes; our video separately shows a simulated promotion.
+To test real failover, we stopped the DBMS1 container during active reads. After two missed heartbeats at 1.54 seconds, the coordinator ran XA RECOVER, promoted the host-two standby in 25 milliseconds, and resumed reading 5,957 Beijing users in 2.21 seconds; GTID-subset failback took 1.19 seconds. Async GTID avoids commit-path RTT but risks abrupt-crash writes, and our video shows a separate simulated promotion.
 
-### 05:29–06:05   11. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration
+### 04:23–04:54   11. Atomic +DBMS3 / -DBMS3 & Cross-DC Migration
 
-Finally, we support elastic scaling and cross-host migration under OperationGate and XA. Joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. After a coordinator restart, SQLite restores the three-node layout and still counts ten thousand articles; draining DBMS3 takes one second. Separately, updating a user's region atomically migrates that user and their reads across hosts in 49 milliseconds. Now let's watch the live demo—Liam will start us off.
+Under OperationGate and XA, joining DBMS3 moves four paired fragments—11,022 technology and ranking rows—in 901 milliseconds with read-back checks. After coordinator restart, SQLite restores three-node routing with exact ten-thousand article counts, and draining takes one second. Separately, updating user region migrates that user and their reads across hosts in 49 milliseconds. Now let's watch the live demo—Liam will start us off.
 
 ## Pablo   /   Demo Narration (Slide 12 · Video 01:13–02:27)
 
