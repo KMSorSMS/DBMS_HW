@@ -187,8 +187,117 @@
     .example-sql:hover { color: #e2e8f0; }
 
     .sql-workbench > div { min-width: 0; }
-    body.recording-mode .sql-sidebar { display: none !important; }
+    body.recording-mode .sql-sidebar,
+    body.recording-mode #live-compare-deck,
+    body.recording-mode #btn-compare-sql { display: none !important; }
     body.recording-mode .sql-workbench { grid-template-columns: minmax(0, 1fr) !important; }
+
+    .opt-pill.dimmed { opacity: 0.45; filter: saturate(0.4); }
+    .btn.compare {
+      background: linear-gradient(135deg, #a78bfa, #38bdf8);
+      color: #090d16;
+      font-weight: 800;
+    }
+    .compare-deck {
+      background: linear-gradient(180deg, rgba(15,23,42,0.96), rgba(11,17,32,0.98));
+      border: 1px solid rgba(56,189,248,0.4);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .compare-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 820px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+    .cmp-card {
+      background: #0b1120;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      transition: all 0.2s ease;
+    }
+    .cmp-card.running {
+      border-color: var(--amber);
+      box-shadow: 0 0 14px rgba(245,158,11,0.22);
+    }
+    .cmp-card.done-base {
+      border-color: rgba(239,68,68,0.7);
+      background: rgba(239,68,68,0.08);
+    }
+    .cmp-card.done-opt {
+      border-color: rgba(34,197,94,0.75);
+      background: rgba(34,197,94,0.09);
+    }
+    .cmp-card.done-cache {
+      border-color: rgba(56,189,248,0.8);
+      background: rgba(56,189,248,0.1);
+    }
+    .cmp-step {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.45px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .cmp-toggles {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .cmp-ms {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.15;
+      margin-bottom: 4px;
+      color: #64748b;
+    }
+    .cmp-meta {
+      font-size: 11px;
+      color: #cbd5e1;
+      min-height: 16px;
+      overflow-wrap: anywhere;
+      line-height: 1.4;
+    }
+    .cmp-bars {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid #1e293b;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cmp-bar-row {
+      display: grid;
+      grid-template-columns: 118px minmax(0, 1fr) 92px;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+    }
+    .cmp-bar-track {
+      height: 10px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+    }
+    .cmp-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
 
     .opt-bar {
       display: flex;
@@ -405,15 +514,68 @@
 
             <div class="row" style="margin-top:10px; justify-content:space-between;">
               <div class="opt-bar" id="opt-toggles-bar">
-                <label class="opt-pill" id="pill-pruning"><input type="checkbox" id="opt-pruning" checked /><span class="pill-dot"></span><span>Partition Pruning</span><span class="pill-state"></span></label>
-                <label class="opt-pill" id="pill-pushdown"><input type="checkbox" id="opt-pushdown" checked /><span class="pill-dot"></span><span>Pushdown</span><span class="pill-state"></span></label>
-                <label class="opt-pill" id="pill-colocated"><input type="checkbox" id="opt-colocated" checked /><span class="pill-dot"></span><span>Local 3-Way Join</span><span class="pill-state"></span></label>
-                <label class="opt-pill" id="pill-cache"><input type="checkbox" id="opt-cache" checked /><span class="pill-dot"></span><span>Redis Cache</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-pruning" title="Skip irrelevant shards (e.g., Beijing queries skip DBMS2)"><input type="checkbox" id="opt-pruning" checked onchange="syncOptDependencies()" /><span class="pill-dot"></span><span>Partition Pruning</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-pushdown" title="Push WHERE, GROUP BY, and co-located 2-way User ⋈ Read down to MySQL instead of pulling raw rows to Python"><input type="checkbox" id="opt-pushdown" checked onchange="syncOptDependencies()" /><span class="pill-dot"></span><span>Pushdown</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-colocated" title="Sub-optimization of Pushdown: use dual Science replicas to execute the full 3-way JOIN + ORDER BY + LIMIT locally on both MySQL hosts (requires Pruning & Pushdown ON)"><input type="checkbox" id="opt-colocated" checked onchange="syncOptDependencies()" /><span class="pill-dot"></span><span>Local 3-Way Join</span><span class="pill-state"></span></label>
+                <label class="opt-pill" id="pill-cache" title="Redis 7 O(1) table-versioned read cache (turn OFF to benchmark raw MySQL execution)"><input type="checkbox" id="opt-cache" checked /><span class="pill-dot"></span><span>Redis Cache</span><span class="pill-state"></span></label>
               </div>
               <div class="row">
                 <button class="btn secondary" onclick="copyCurrentSql()">Copy Input</button>
                 <button class="btn secondary" onclick="flushCache()">Flush Redis Cache</button>
+                <button class="btn compare" id="btn-compare-sql" onclick="runLiveComparison()" title="Run the exact SQL above across 3 progressive modes (Baseline → Optimized → Redis Cache) and verify identical rows">&#9889; Compare 3 Modes</button>
                 <button class="btn" id="btn-run-sql" onclick="runSql()">&#9654; Execute SQL</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="live-compare-deck" class="compare-deck">
+            <div class="compare-head">
+              <div class="row" style="gap:8px;">
+                <strong style="font-size:13.5px; color:#f8fafc;">&#9889; Live Optimization Comparison (Same SQL · A / B / C)</strong>
+                <span id="cmp-parity-badge" class="badge info">Click a showcase or Compare 3 Modes</span>
+              </div>
+              <div class="row" style="gap:6px;">
+                <button class="mini-btn fill" onclick="runPresetComparison('q4')">&#9654; Q4 3-Way (1,000&times;)</button>
+                <button class="mini-btn" onclick="runPresetComparison('pruning')">&#9654; Beijing Pruning</button>
+                <button class="mini-btn" onclick="runPresetComparison('groupby')">&#9654; GROUP BY Pushdown</button>
+                <button class="mini-btn" onclick="resetCompareDeck()">Reset</button>
+              </div>
+            </div>
+            <div class="compare-grid">
+              <div class="cmp-card" id="cmp-card-1">
+                <div class="cmp-step" style="color:#f87171;">Step 1 &middot; Baseline (No Target Opt)</div>
+                <div class="cmp-toggles" id="cmp-tog-1">Local 3-Way: OFF &middot; Redis: OFF</div>
+                <div class="cmp-ms" id="cmp-ms-1">&mdash;</div>
+                <div class="cmp-meta" id="cmp-meta-1">Shows fair baseline latency before key optimization</div>
+              </div>
+              <div class="cmp-card" id="cmp-card-2">
+                <div class="cmp-step" style="color:#4ade80;">Step 2 &middot; + Optimizer (Redis OFF)</div>
+                <div class="cmp-toggles" id="cmp-tog-2">All SQL Opts: ON &middot; Redis: STILL OFF</div>
+                <div class="cmp-ms" id="cmp-ms-2">&mdash;</div>
+                <div class="cmp-meta" id="cmp-meta-2">Pure distributed DB speedup with Redis off</div>
+              </div>
+              <div class="cmp-card" id="cmp-card-3">
+                <div class="cmp-step" style="color:#38bdf8;">Step 3 &middot; + Redis O(1) Cache</div>
+                <div class="cmp-toggles" id="cmp-tog-3">All Opts: ON &middot; Redis: ON (Repeat)</div>
+                <div class="cmp-ms" id="cmp-ms-3">&mdash;</div>
+                <div class="cmp-meta" id="cmp-meta-3">O(1) versioned cache hit on repeat execution</div>
+              </div>
+            </div>
+            <div class="cmp-bars" id="cmp-bars">
+              <div class="cmp-bar-row">
+                <span style="color:#fca5a5; font-weight:700;">1. Baseline</span>
+                <div class="cmp-bar-track"><div class="cmp-bar-fill" id="cmp-bar-1" style="width:0%; background:#ef4444;"></div></div>
+                <span id="cmp-bar-lbl-1" style="text-align:right; font-family:monospace; color:#fca5a5;"></span>
+              </div>
+              <div class="cmp-bar-row">
+                <span style="color:#86efac; font-weight:700;">2. + Optimizer</span>
+                <div class="cmp-bar-track"><div class="cmp-bar-fill" id="cmp-bar-2" style="width:0%; background:#22c55e;"></div></div>
+                <span id="cmp-bar-lbl-2" style="text-align:right; font-family:monospace; color:#86efac;"></span>
+              </div>
+              <div class="cmp-bar-row">
+                <span style="color:#7dd3fc; font-weight:700;">3. + Redis HIT</span>
+                <div class="cmp-bar-track"><div class="cmp-bar-fill" id="cmp-bar-3" style="width:0%; background:#38bdf8;"></div></div>
+                <span id="cmp-bar-lbl-3" style="text-align:right; font-family:monospace; color:#7dd3fc;"></span>
               </div>
             </div>
           </div>
@@ -460,6 +622,7 @@
             <select id="pop-bucket" onchange="loadTop5()"></select>
             <label class="toggle-label"><input type="checkbox" id="pop-cache" checked /> Cache</label>
             <button class="btn" onclick="loadTop5()">Load Top-5</button>
+            <button class="btn compare" id="btn-pop-cmp" onclick="compareTop5Cache()" title="Run selected bucket Cold (Cache OFF) then Warm+Hit (Redis ON) to show live speedup">&#9889; Cold vs Redis</button>
             <button class="btn warn" onclick="loadVideoArticles()">&#127909; Featured Videos</button>
           </div>
         </div>
@@ -825,6 +988,284 @@
       }
     }
 
+    function syncOptDependencies() {
+      const prun = document.getElementById('opt-pruning').checked;
+      const push = document.getElementById('opt-pushdown').checked;
+      const pill = document.getElementById('pill-colocated');
+      if (pill) pill.classList.toggle('dimmed', !(prun && push));
+    }
+
+    const COMPARE_PRESETS = {
+      q4: "SELECT u.uid, u.name, a.aid, a.title, a.category, r.id AS read_id FROM user u JOIN user_read r ON u.uid = r.uid JOIN article a ON r.aid = a.aid WHERE a.category = 'science' AND r.agreeOrNot = 1 ORDER BY read_id LIMIT 20",
+      pruning: "SELECT uid, name, region, dept, obtainedCredits FROM user WHERE region = 'Beijing' LIMIT 15",
+      groupby: "SELECT region, COUNT(*) AS user_cnt, AVG(obtainedCredits) AS avg_credits FROM user GROUP BY region",
+    };
+
+    const cmpState = { sql: '', s1: null, s2: null, s3: null };
+
+    function fmtMs(ms) {
+      if (ms == null || Number.isNaN(Number(ms))) return '—';
+      const n = Number(ms);
+      if (n >= 1000) return `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} ms`;
+      if (n >= 10) return `${n.toFixed(1)} ms`;
+      return `${n.toFixed(2)} ms`;
+    }
+
+    function fmtSpeedup(baseMs, curMs) {
+      if (!baseMs || !curMs || curMs <= 0) return '';
+      const x = baseMs / curMs;
+      if (x >= 100) return `${Math.round(x).toLocaleString()}× faster`;
+      if (x >= 10) return `${x.toFixed(1)}× faster`;
+      if (x >= 1.05) return `${x.toFixed(2)}× faster`;
+      return `~1.0×`;
+    }
+
+    function rowDigest(data) {
+      if (!data || data.type !== 'SELECT') return null;
+      return JSON.stringify(data.rows || []);
+    }
+
+    function resetCompareDeck() {
+      cmpState.sql = '';
+      cmpState.s1 = cmpState.s2 = cmpState.s3 = null;
+      [1, 2, 3].forEach(i => {
+        const card = document.getElementById(`cmp-card-${i}`);
+        if (card) card.className = 'cmp-card';
+        const ms = document.getElementById(`cmp-ms-${i}`);
+        if (ms) { ms.textContent = '—'; ms.style.color = '#64748b'; }
+      });
+      document.getElementById('cmp-tog-1').textContent = 'Baseline (Target Opt OFF · Redis OFF)';
+      document.getElementById('cmp-tog-2').textContent = 'All SQL Opts: ON · Redis: STILL OFF';
+      document.getElementById('cmp-tog-3').textContent = 'All Opts: ON · Redis: ON (Repeat)';
+      document.getElementById('cmp-meta-1').textContent = 'Shows fair baseline latency before key optimization';
+      document.getElementById('cmp-meta-2').textContent = 'Pure distributed DB speedup with Redis off';
+      document.getElementById('cmp-meta-3').textContent = 'O(1) versioned cache hit on repeat execution';
+      const badge = document.getElementById('cmp-parity-badge');
+      badge.className = 'badge info';
+      badge.textContent = 'Click a showcase or Compare 3 Modes';
+      document.getElementById('cmp-bars').style.display = 'none';
+    }
+
+    function updateCompareBars() {
+      const m1 = cmpState.s1?.ms;
+      const m2 = cmpState.s2?.ms;
+      const m3 = cmpState.s3?.ms;
+      const vals = [m1, m2, m3].filter(v => v != null && v > 0);
+      const bars = document.getElementById('cmp-bars');
+      if (vals.length < 2) { bars.style.display = 'none'; return; }
+      bars.style.display = 'flex';
+      const maxLog = Math.max(...vals.map(v => Math.log10(v + 1)));
+      const pct = (v) => v == null ? 0 : Math.max(4, Math.min(100, (Math.log10(v + 1) / (maxLog || 1)) * 100));
+      [
+        [1, m1],
+        [2, m2],
+        [3, m3],
+      ].forEach(([idx, val]) => {
+        document.getElementById(`cmp-bar-${idx}`).style.width = `${pct(val).toFixed(1)}%`;
+        document.getElementById(`cmp-bar-lbl-${idx}`).textContent = val != null ? fmtMs(val) : '—';
+      });
+    }
+
+    function updateParityBadge() {
+      const badge = document.getElementById('cmp-parity-badge');
+      const d1 = cmpState.s1?.digest;
+      const d2 = cmpState.s2?.digest;
+      const d3 = cmpState.s3?.digest;
+      const digests = [d1, d2, d3].filter(Boolean);
+      if (digests.length >= 2) {
+        const allSame = digests.every(d => d === digests[0]);
+        if (allSame) {
+          const cnt = cmpState.s2?.rows ?? cmpState.s1?.rows ?? cmpState.s3?.rows ?? 0;
+          badge.className = 'badge ok';
+          badge.textContent = `✓ Exact Result Parity Verified (${cnt} rows identical)`;
+        } else {
+          badge.className = 'badge warn';
+          badge.textContent = 'Result set differs (check ORDER BY / LIMIT)';
+        }
+      } else if (digests.length === 1) {
+        badge.className = 'badge info';
+        badge.textContent = '1 step recorded — toggle a switch or click Compare 3 Modes';
+      }
+    }
+
+    function paintCompareSlot(slot, data, togDesc) {
+      const p = data.plan || {};
+      const tm = data.timing_ms || {};
+      const ms = Number(tm.total_ms || 0);
+      const entry = {
+        ms,
+        strategy: p.strategy || data.type,
+        shards: (p.target_shards || []).join(', ') || 'none',
+        pruned: (p.pruned_shards || []).join(', '),
+        rows: data.row_count ?? 0,
+        cacheHit: !!p.cache_hit,
+        digest: rowDigest(data),
+      };
+      cmpState[`s${slot}`] = entry;
+      const card = document.getElementById(`cmp-card-${slot}`);
+      const msEl = document.getElementById(`cmp-ms-${slot}`);
+      const metaEl = document.getElementById(`cmp-meta-${slot}`);
+      const togEl = document.getElementById(`cmp-tog-${slot}`);
+      if (togDesc) togEl.textContent = togDesc;
+      if (slot === 1) {
+        card.className = 'cmp-card done-base';
+        msEl.style.color = '#f87171';
+        msEl.textContent = fmtMs(ms);
+        metaEl.textContent = `${entry.strategy} · Shards: ${entry.shards} (${entry.rows} rows)`;
+      } else if (slot === 2) {
+        card.className = 'cmp-card done-opt';
+        msEl.style.color = '#4ade80';
+        msEl.textContent = fmtMs(ms);
+        const sp = cmpState.s1 ? fmtSpeedup(cmpState.s1.ms, ms) : '';
+        const extra = entry.pruned ? `Pruned: ${entry.pruned}` : `Shards: ${entry.shards}`;
+        metaEl.textContent = `${sp ? sp + ' · ' : ''}${entry.strategy} · ${extra}`;
+      } else {
+        card.className = 'cmp-card done-cache';
+        msEl.style.color = '#38bdf8';
+        msEl.textContent = fmtMs(ms);
+        const sp = cmpState.s1 ? fmtSpeedup(cmpState.s1.ms, ms) : (cmpState.s2 ? fmtSpeedup(cmpState.s2.ms, ms) : '');
+        metaEl.textContent = `${entry.cacheHit ? 'REDIS HIT' : 'Warm Fill'}${sp ? ' · ' + sp : ''} (${entry.rows} rows)`;
+      }
+      updateParityBadge();
+      updateCompareBars();
+    }
+
+    function renderQueryOutput(data) {
+      const planCard = document.getElementById('sql-plan-card');
+      planCard.style.display = 'block';
+      const p = data.plan || {};
+      const tm = data.timing_ms || {};
+      document.getElementById('plan-badges').innerHTML = `
+        <span class="badge purple">Strategy: ${p.strategy || data.type}</span>
+        <span class="badge info">Target Shards: ${(p.target_shards || []).join(', ') || 'none'}</span>
+        ${(p.pruned_shards && p.pruned_shards.length) ? `<span class="badge ok">Pruned: ${p.pruned_shards.join(', ')}</span>` : ''}
+        ${p.cache_hit ? `<span class="badge ok">REDIS CACHE HIT</span>` : `<span class="badge">DB Execution</span>`}
+        <span class="badge warn">${p.cache_hit ? `Total: ${tm.total_ms} ms (Redis O(1) Cache Hit)` : `Total: ${tm.total_ms} ms (Parse ${tm.parse_ms || 0} / Plan ${tm.plan_ms || 0} / DB ${tm.db_ms || 0} / Merge ${tm.merge_ms || 0})`}</span>
+      `;
+      document.getElementById('plan-subqueries').innerHTML = p.pushed_sql
+        ? `<pre>${JSON.stringify(p.pushed_sql, null, 2)}</pre>`
+        : '';
+
+      const resCard = document.getElementById('sql-result-card');
+      resCard.style.display = 'block';
+      const tbl = document.getElementById('sql-result-table');
+      if (data.type === 'SELECT') {
+        document.getElementById('sql-result-title').textContent = `Query Result (${data.row_count} rows)`;
+        const cols = data.columns || [];
+        const thead = '<thead><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead>';
+        const tbody = '<tbody>' + (data.rows || []).slice(0, 200).map(r =>
+          '<tr>' + cols.map(c => `<td>${r[c] ?? ''}</td>`).join('') + '</tr>'
+        ).join('') + '</tbody>';
+        tbl.innerHTML = thead + tbody;
+      } else {
+        document.getElementById('sql-result-title').textContent = `DML Result (${data.type})`;
+        tbl.innerHTML = `<tbody><tr><td><pre>${JSON.stringify(data, null, 2)}</pre></td></tr></tbody>`;
+      }
+    }
+
+    async function postSqlQuery(sql, opts) {
+      const res = await fetch('/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sql,
+          enable_cache: !!opts.cache,
+          enable_pruning: !!opts.pruning,
+          enable_pushdown: !!opts.pushdown,
+          enable_colocated: !!opts.colocated,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Query failed');
+      return data;
+    }
+
+    function applySwitches(opts) {
+      document.getElementById('opt-pruning').checked = !!opts.pruning;
+      document.getElementById('opt-pushdown').checked = !!opts.pushdown;
+      document.getElementById('opt-colocated').checked = !!opts.colocated;
+      document.getElementById('opt-cache').checked = !!opts.cache;
+      syncOptDependencies();
+    }
+
+    async function runPresetComparison(key) {
+      setSql(COMPARE_PRESETS[key]);
+      await runLiveComparison();
+    }
+
+    async function runLiveComparison() {
+      const sql = document.getElementById('sql-input').value.trim();
+      if (!sql.toUpperCase().startsWith('SELECT')) {
+        showToast('3-Mode Comparison works on SELECT queries (try clicking Q4 3-Way above!)');
+        return;
+      }
+      const btnCmp = document.getElementById('btn-compare-sql');
+      const btnRun = document.getElementById('btn-run-sql');
+      btnCmp.disabled = true;
+      btnRun.disabled = true;
+      btnCmp.textContent = 'Comparing...';
+      resetCompareDeck();
+      cmpState.sql = sql;
+
+      // Smart baseline selection:
+      // - Multi-table JOINs: fair hybrid baseline (Pruning ON, Pushdown ON, Local 3-Way OFF, Cache OFF)
+      // - GROUP BY / aggregate queries: Pushdown ON + Pruning OFF (shows shard scan vs pruned) unless single-table non-agg -> Pruning OFF + Pushdown OFF
+      const upper = sql.toUpperCase();
+      const isJoin = upper.includes(' JOIN ');
+      const isGroupBy = upper.includes('GROUP BY');
+      const step1Opts = isJoin
+        ? { pruning: true, pushdown: true, colocated: false, cache: false }
+        : isGroupBy
+          ? { pruning: false, pushdown: true, colocated: false, cache: false }
+          : { pruning: false, pushdown: false, colocated: false, cache: false };
+      const step1Label = isJoin
+        ? 'Pruning: ON · Pushdown: ON · Local 3-Way: OFF · Redis: OFF'
+        : isGroupBy
+          ? 'Pruning: OFF · Pushdown: ON · Redis: OFF'
+          : 'Pruning: OFF · Pushdown: OFF · Redis: OFF';
+
+      try {
+        // Step 1: Baseline
+        document.getElementById('cmp-card-1').className = 'cmp-card running';
+        document.getElementById('cmp-ms-1').textContent = 'Running...';
+        document.getElementById('cmp-ms-1').style.color = '#fbbf24';
+        applySwitches(step1Opts);
+        const d1 = await postSqlQuery(sql, step1Opts);
+        paintCompareSlot(1, d1, step1Label);
+        renderQueryOutput(d1);
+
+        // Step 2: Full SQL Optimizer (Redis STILL OFF)
+        const step2Opts = { pruning: true, pushdown: true, colocated: true, cache: false };
+        document.getElementById('cmp-card-2').className = 'cmp-card running';
+        document.getElementById('cmp-ms-2').textContent = 'Running...';
+        document.getElementById('cmp-ms-2').style.color = '#fbbf24';
+        applySwitches(step2Opts);
+        const d2 = await postSqlQuery(sql, step2Opts);
+        paintCompareSlot(2, d2, 'Pruning: ON · Pushdown: ON · Local 3-Way: ON · Redis: OFF');
+        renderQueryOutput(d2);
+
+        // Step 3: + Redis O(1) Cache (warm once, then measure live repeat hit)
+        const step3Opts = { pruning: true, pushdown: true, colocated: true, cache: true };
+        document.getElementById('cmp-card-3').className = 'cmp-card running';
+        document.getElementById('cmp-ms-3').textContent = 'Warming...';
+        document.getElementById('cmp-ms-3').style.color = '#fbbf24';
+        applySwitches(step3Opts);
+        let d3 = await postSqlQuery(sql, step3Opts);
+        if (!(d3.plan && d3.plan.cache_hit)) {
+          d3 = await postSqlQuery(sql, step3Opts);
+        }
+        paintCompareSlot(3, d3, 'All SQL Opts: ON · Redis: ON (Repeat Hit)');
+        renderQueryOutput(d3);
+        showToast('Live 3-Mode Comparison complete!');
+      } catch (err) {
+        showToast('Comparison error: ' + err.message);
+      } finally {
+        btnCmp.disabled = false;
+        btnRun.disabled = false;
+        btnCmp.innerHTML = '&#9889; Compare 3 Modes';
+      }
+    }
+
     async function runSql() {
       const btn = document.getElementById('btn-run-sql');
       // A failed request must not leave the previous plan or result on screen.
@@ -834,49 +1275,31 @@
       btn.disabled = true;
       btn.textContent = 'Running...';
       try {
-        const res = await fetch('/api/query', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sql: document.getElementById('sql-input').value,
-            enable_cache: document.getElementById('opt-cache').checked,
-            enable_pruning: document.getElementById('opt-pruning').checked,
-            enable_pushdown: document.getElementById('opt-pushdown').checked,
-            enable_colocated: document.getElementById('opt-colocated').checked,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Query failed');
+        const sql = document.getElementById('sql-input').value;
+        const opts = {
+          cache: document.getElementById('opt-cache').checked,
+          pruning: document.getElementById('opt-pruning').checked,
+          pushdown: document.getElementById('opt-pushdown').checked,
+          colocated: document.getElementById('opt-colocated').checked,
+        };
+        const data = await postSqlQuery(sql, opts);
+        renderQueryOutput(data);
 
-        const planCard = document.getElementById('sql-plan-card');
-        planCard.style.display = 'block';
-        const p = data.plan || {};
-        const tm = data.timing_ms || {};
-        document.getElementById('plan-badges').innerHTML = `
-          <span class="badge purple">Strategy: ${p.strategy || data.type}</span>
-          <span class="badge info">Target Shards: ${(p.target_shards || []).join(', ') || 'none'}</span>
-          ${(p.pruned_shards && p.pruned_shards.length) ? `<span class="badge ok">Pruned: ${p.pruned_shards.join(', ')}</span>` : ''}
-          ${p.cache_hit ? `<span class="badge ok">REDIS CACHE HIT</span>` : `<span class="badge">DB Execution</span>`}
-          <span class="badge warn">${p.cache_hit ? `Total: ${tm.total_ms} ms (Redis O(1) Cache Hit)` : `Total: ${tm.total_ms} ms (Parse ${tm.parse_ms || 0} / Plan ${tm.plan_ms || 0} / DB ${tm.db_ms || 0} / Merge ${tm.merge_ms || 0})`}</span>
-        `;
-        document.getElementById('plan-subqueries').innerHTML = p.pushed_sql
-          ? `<pre>${JSON.stringify(p.pushed_sql, null, 2)}</pre>`
-          : '';
-
-        const resCard = document.getElementById('sql-result-card');
-        resCard.style.display = 'block';
-        const tbl = document.getElementById('sql-result-table');
-        if (data.type === 'SELECT') {
-          document.getElementById('sql-result-title').textContent = `Query Result (${data.row_count} rows)`;
-          const cols = data.columns || [];
-          const thead = '<thead><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead>';
-          const tbody = '<tbody>' + (data.rows || []).slice(0, 200).map(r =>
-            '<tr>' + cols.map(c => `<td>${r[c] ?? ''}</td>`).join('') + '</tr>'
-          ).join('') + '</tbody>';
-          tbl.innerHTML = thead + tbody;
-        } else {
-          document.getElementById('sql-result-title').textContent = `DML Result (${data.type})`;
-          tbl.innerHTML = `<tbody><tr><td><pre>${JSON.stringify(data, null, 2)}</pre></td></tr></tbody>`;
+        // Also auto-record manual SELECT runs into the Live Comparison Deck so flipping pills by hand compares cleanly!
+        if (data.type === 'SELECT' && !document.body.classList.contains('recording-mode')) {
+          const normSql = sql.trim();
+          if (cmpState.sql && cmpState.sql !== normSql) {
+            resetCompareDeck();
+          }
+          cmpState.sql = normSql;
+          const p = data.plan || {};
+          if (p.cache_hit) {
+            paintCompareSlot(3, data, 'Manual Run · Redis Cache HIT');
+          } else if (opts.pruning && opts.pushdown && opts.colocated && !opts.cache) {
+            paintCompareSlot(2, data, 'Manual Run · All SQL Opts ON · Redis OFF');
+          } else if (!opts.cache && (!opts.colocated || !opts.pushdown || !opts.pruning)) {
+            paintCompareSlot(1, data, `Manual Run · Prune:${opts.pruning?'ON':'OFF'} Push:${opts.pushdown?'ON':'OFF'} Local3W:${opts.colocated?'ON':'OFF'} Redis:OFF`);
+          }
         }
       } catch (err) {
         showToast('Error: ' + err.message);
@@ -913,7 +1336,7 @@
         <span class="badge info">Popular-Rank Shard: ${data.popular_rank_shard}</span>
         <span class="badge purple">Article &bowtie; Be-Read Shards: ${(data.join_shards || []).join(', ')}</span>
         <span class="badge ${data.cache_hit ? 'ok' : ''}">${data.cache_hit ? 'REDIS HIT' : 'LIVE QUERY'}</span>
-        <span class="badge warn">Total: ${tm.total_ms} ms (DB Join ${tm.db_join_ms} ms · HDFS ${tm.hdfs_fetch_ms} ms)</span>
+        <span class="badge warn">${data.cache_hit ? `Total: ${tm.total_ms} ms (Redis O(1) Cache Hit)` : `Total: ${tm.total_ms} ms (DB Join ${tm.db_join_ms} ms · HDFS ${tm.hdfs_fetch_ms} ms)`}</span>
       `;
       document.getElementById('pop-articles').innerHTML = (data.articles || []).map(a => `
         <div class="article-card">
@@ -953,6 +1376,38 @@
           ` : ''}
         </div>
       `).join('');
+    }
+
+    async function compareTop5Cache() {
+      const btn = document.getElementById('btn-pop-cmp');
+      const gran = document.getElementById('pop-gran').value;
+      const bucket = document.getElementById('pop-bucket').value;
+      btn.disabled = true;
+      btn.textContent = 'Comparing...';
+      try {
+        const qBase = `/api/analytics/popular/top5?granularity=${gran}` + (bucket ? `&bucket_id=${encodeURIComponent(bucket)}` : '');
+        const coldRes = await (await fetch(qBase + '&enable_cache=false')).json();
+        const coldMs = Number(coldRes.timing_ms?.total_ms || 0);
+        // Prime then hit Redis
+        let hitRes = await (await fetch(qBase + '&enable_cache=true')).json();
+        if (!hitRes.cache_hit) {
+          hitRes = await (await fetch(qBase + '&enable_cache=true')).json();
+        }
+        const hitMs = Number(hitRes.timing_ms?.total_ms || 0);
+        document.getElementById('pop-cache').checked = true;
+        renderArticleCards(hitRes);
+        const sp = hitMs > 0 ? (coldMs / hitMs).toFixed(1) : '—';
+        document.getElementById('pop-meta').insertAdjacentHTML(
+          'afterbegin',
+          `<span class="badge ok" style="font-size:12.5px;">&#9889; Cold ${fmtMs(coldMs)} &rarr; Redis HIT ${fmtMs(hitMs)} (${sp}&times; faster)</span>`
+        );
+        showToast(`Top-5 Cold ${fmtMs(coldMs)} → Redis HIT ${fmtMs(hitMs)} (${sp}× faster!)`);
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '&#9889; Cold vs Redis';
+      }
     }
 
     async function loadTop5() {
@@ -1001,6 +1456,7 @@
 
     // Initial load & periodic auto-refresh
     renderSqlExamples();
+    syncOptDependencies();
     refreshMonitor();
     setInterval(() => {
       if (document.getElementById('tab-monitor').classList.contains('active')) {
